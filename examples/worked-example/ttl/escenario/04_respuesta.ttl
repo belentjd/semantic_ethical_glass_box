@@ -1,4 +1,5 @@
 # Paso 4 (sintético): respuesta hablada. Completa la decisión (fusión con decision_demo_1).
+# Step 4 (synthetic): spoken answer. It completes the decision (merge with decision_demo_1).
 @prefix ex:   <http://example.org#> .
 @prefix segb: <http://www.gsi.upm.es/ontologies/segb/ns#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
@@ -19,5 +20,6 @@ ex:msg_demo_2 a schema:Message ;
     prov:wasGeneratedBy ex:speech_demo_1 .
 
 # Completa la decisión: añade la salida y la hora de fin al nodo del paso 3.
+# Completes the decision: adds the output and the end time to the node from step 3.
 ex:decision_demo_1 prov:endedAtTime "2026-11-10T10:00:08"^^xsd:dateTime ;
     segb:producedActivityResult ex:speech_demo_1 .

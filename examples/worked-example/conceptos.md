@@ -1,5 +1,7 @@
 # Glosario mínimo
 
+English version: [`conceptos.en.md`](conceptos.en.md). Mantén ambas versiones sincronizadas.
+
 ## RDF y Turtle
 
 - **Tripleta**: `sujeto – predicado – objeto`. Ejemplo: `ex:msg_demo_1 schema:text "Good morning"@en`.

@@ -1,5 +1,7 @@
 # Paso 3 (sintético): decisión disparada por la escucha. Solo se registra el inicio.
 # El resto de tripletas de decision_demo_1 se añaden en el paso 4 (fusión por URI).
+# Step 3 (synthetic): decision triggered by the listening. Only the start is logged.
+# The remaining triples of decision_demo_1 are added in step 4 (merge by URI).
 @prefix ex:   <http://example.org#> .
 @prefix segb: <http://www.gsi.upm.es/ontologies/segb/ns#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .

@@ -1,5 +1,7 @@
 # Ejercicios: modelado, logs y auditoría en SEGB
 
+English version: [`ejercicios.en.md`](ejercicios.en.md). Mantén ambas versiones sincronizadas.
+
 Cada módulo tiene: **qué hacer**, **qué debe salir** y **qué explicar con tus palabras**.
 Haz los módulos en orden. Regla: si tu salida no coincide con la esperada, anótalo. Es un dato útil, no un fallo tuyo.
 

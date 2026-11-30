@@ -1,4 +1,5 @@
 # Paso 2 (sintético): ARI escucha a María. Genera el mensaje.
+# Step 2 (synthetic): ARI listens to María. It generates the message.
 @prefix ex:   <http://example.org#> .
 @prefix segb: <http://www.gsi.upm.es/ontologies/segb/ns#> .
 @prefix prov: <http://www.w3.org/ns/prov#> .
