@@ -1,5 +1,7 @@
 # Worked example de SEGB: modelado, logs y auditoría
 
+English version: [`README.en.md`](README.en.md). Mantén ambas versiones sincronizadas.
+
 Laboratorio para aprender a:
 
 1. leer la ontología SEGB y entender el modelo semántico,
@@ -50,12 +52,15 @@ docker exec -w /app/src segb-server /app/.venv/bin/python -m tools.generate_jwt 
 
 ## Archivos
 
+Cada fichero de texto tiene al lado su versión en inglés (`*.en.md`). Los datos, el script y las consultas son un
+solo fichero con comentarios en los dos idiomas.
+
 | Archivo | Qué es | ¿Escribe en el grafo? |
 |---|---|---|
-| `README.md` | Esta guía | No |
-| `ejercicios.md` | Módulos M1–M9 en orden | Solo M4, con el script |
-| `soluciones.md` | Soluciones de M4, M5, M7 y M8. Míralas solo después de intentarlo | No |
-| `conceptos.md` | Glosario: RDF, Turtle, prefijos, PROV, SEGB, ML Schema, OpenRobots | No |
+| `README.md` / `README.en.md` | Esta guía | No |
+| `ejercicios.md` / `ejercicios.en.md` | Módulos M1–M9 en orden | Solo M4, con el script |
+| `soluciones.md` / `soluciones.en.md` | Soluciones de M4, M5, M7 y M8. Míralas solo después de intentarlo | No |
+| `conceptos.md` / `conceptos.en.md` | Glosario: RDF, Turtle, prefijos, PROV, SEGB, ML Schema, OpenRobots | No |
 | `ttl/escenario/*.ttl` | Escenario María–ARI en 4 ficheros, en orden | No (son datos) |
 | `publica_escenario.py` | Valida y envía los ficheros de `ttl/escenario/` (`--carpeta` para otra subcarpeta de `ttl/`) | Solo con `--enviar` |
 | `consultas.sparql` | Consultas de lectura para `/query` | No |

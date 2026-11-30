@@ -42,8 +42,8 @@ ex:aviso_1 a schema:Message ;
 If SEGB has authentication enabled, see "Authentication and roles" in `README.en.md`.
 
 ### How to run a query
-1. Save **a single** query in a file `consulta.rq`. It may have at most one comment line before it:
-   with two, SEGB 1.3.1 rejects it.
+1. Save **a single** query in a file `consulta.rq`. It may have comment lines before it. In SEGB 1.3.1,
+   two or more in a row make `/query` answer 422; this is fixed on `main` (#58).
 2. Send it:
 
 ```bash
@@ -120,4 +120,236 @@ If authentication is enabled, add `-H "Authorization: Bearer $SEGB_TOKEN"` with 
 
 ---
 
-<!-- M4-M9, "Cierre" and the rest: translate from ejercicios.md and append here (Belén's part). -->
+## M4. Send the scenario
+**Goal:** check the files, publish them only once and see what trace the upload leaves. Do it after
+M1 to M3.
+
+> **Warning:** step 4 is done **only once**. Do not use `POST /ttl/delete_all`: it clears the whole graph.
+
+1. **Look at the graph before.** Count the scenario triples and write the number down:
+
+```sparql
+SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o . FILTER(STRSTARTS(STR(?s), "http://example.org#")) }
+```
+
+If it is not 0, the scenario (or other data with that prefix) is already there: ask before sending.
+
+2. **Rehearse.** This validates each file and publishes nothing (with authentication, validation needs an
+   `admin` token; if you only have `logger`, add `--sin-validar` here and in step 4):
+
+```bash
+python3 publica_escenario.py
+```
+
+3. **Read the result.** An `error` prevents sending. A `warning` warns, but lets you send. Write down the
+   triples, errors and warnings of each file.
+4. **Publish:**
+
+```bash
+python3 publica_escenario.py --enviar
+```
+
+   Write down the `log_id` of each file: it identifies that upload.
+5. **Check the change.** Repeat the query from step 1.
+6. **Look at the audit trail**, the record of who changed the graph (role `auditor` or `admin`):
+
+```bash
+curl -s localhost:5000/history
+curl -s "localhost:5000/log?log_id=PUT_A_LOG_ID_HERE"
+# With authentication, add to each command: -H "Authorization: Bearer $SEGB_TOKEN"
+```
+
+**Questions**
+- Why can a file be valid and have a warning?
+- How does the audit trail (`/history`) differ from the data you query with `/query`?
+- **Without running it:** if you sent it twice, what would change in the graph and what in the audit trail?
+- Why is the scenario sent in four steps and not in one?
+- **Without running it:** what would happen if file 04 were sent before 03?
+
+**Your answer:**
+
+Check `soluciones.en.md` only after trying.
+
+---
+
+## M5. Check the merge by URI
+**Goal:** see that two files that use the same URI describe **the same thing**.
+
+1. Open `03_decision.ttl` and `04_respuesta.ttl`. Write down what each one says **with `ex:decision_demo_1` as subject**.
+2. **Predict** how many rows the query will return. Count one per property and value: if a line has
+   two values separated by a comma, they are two.
+3. Run (it is query **C5** in `consultas.sparql`):
+
+```sparql
+SELECT ?p ?o WHERE { <http://example.org#decision_demo_1> ?p ?o }
+```
+
+4. Mark each row with the file it comes from (03 or 04).
+
+**Questions**
+- Does it match your prediction? If there are extra rows, where could they come from?
+- What would you know about the decision if only 03 had been sent?
+- What would happen if in 04 `ex:` stood for another address?
+- Explain in your own words what the **merge by URI** is. Hint: a graph is a set of triples.
+
+**Your answer:**
+
+Check `soluciones.en.md` only after trying.
+
+---
+
+## M6. Generate logs step by step (for a new scenario)
+
+This is the module you need to master to write your own logs:
+
+1. Decide the list of steps (e.g. listen → decide → speak).
+2. For each step, one `.ttl` file with an activity (`segb:LoggedActivity`), its agent and its cause.
+3. Use the same URI for the same resource in every file.
+4. Add `prov:endedAtTime` when closing the activity, in a later file.
+
+Validate each file as in M3. Then **check yourself** what the validator does not check:
+
+- that the prefix `ex:` is the same namespace in every file (if it changes, the links between files break and the validator accepts it),
+- that `prov:endedAtTime` is not earlier than `prov:startedAtTime`,
+- that `segb:usedMLModel` points to a model (`mls:Model`) and not to something else,
+- that you use `prov:wasGeneratedBy` for entities (messages) and `segb:triggeredByActivity` between activities.
+
+The validator checks each file separately: a `SEM_SUBJECT_WITHOUT_TYPE` warning in a file that completes a resource defined in another one is expected.
+
+**Explain:** why can you write the end of an activity in another file? What is the risk if you change the URI of an agent between two files?
+
+---
+
+## M7. Queries
+**Goal:** ask the graph questions and write your own query.
+
+### 1. The scenario queries
+Run, one by one, queries **C1 to C4** in `consultas.sparql`. For each one, write in one sentence which
+question it answers.
+
+### 2. What did the robot do?
+
+```sparql
+SELECT ?actividad ?inicio ?fin WHERE {
+  ?actividad <http://www.gsi.upm.es/ontologies/segb/ns#wasPerformedBy> <http://example.org#ari_demo> .
+  OPTIONAL { ?actividad <http://www.w3.org/ns/prov#startedAtTime> ?inicio }
+  OPTIONAL { ?actividad <http://www.w3.org/ns/prov#endedAtTime> ?fin }
+}
+```
+
+It reads: "find the activities that `ari_demo` performed and, if they have them, their start and their end"
+(`actividad`, `inicio` and `fin` are Spanish for activity, start and end). Predict how many will come out
+before running it.
+
+### 3. What was said?
+
+```sparql
+SELECT ?mensaje ?quien ?texto ?actividad WHERE {
+  ?mensaje <http://schema.org/text> ?texto ;
+           <http://schema.org/sender> ?quien ;
+           <http://www.w3.org/ns/prov#wasGeneratedBy> ?actividad .
+  FILTER(STRSTARTS(STR(?mensaje), "http://example.org#"))
+}
+```
+
+Identify what the person said and what the robot said.
+
+### 4. Your turn
+a. Extend the query of "What did the robot do?" to also see what triggered each activity
+   (`<http://www.gsi.upm.es/ontologies/segb/ns#triggeredByActivity>`). Do not lose any row.
+
+b. Write a query that returns the activities that used a model
+   (`<http://www.gsi.upm.es/ontologies/segb/ns#usedMLModel>`) and which one they used.
+
+**Questions**
+- The query of "What did the robot do?" identifies the robot with `<http://example.org#ari_demo>`. Why not with its name?
+- What is `OPTIONAL` for?
+- What is the `FILTER` in the query of "What was said?" for?
+- Can you trust the order of the rows?
+
+**Your answer:**
+
+Check `soluciones.en.md` only after trying.
+
+---
+
+## M8. Audit an answer
+**Goal:** find out where an answer of the robot came from by following the recorded links.
+
+**The situation.** ARI answered: *"Here is some news. Stop being so sensitive."* That answer is
+`ex:msg_demo_2`. You are asked to explain how it was reached.
+
+### How to search
+Choose one of the two ways (the basics are at the beginning of the document):
+- **Reading** the files in `ttl/escenario/`. The same node can appear in more than one file.
+- **Querying** (after M4). Put the full address of what you want to look at between `<...>`:
+
+```sparql
+SELECT ?p ?o WHERE { <http://example.org#msg_demo_2> ?p ?o }
+```
+
+**Following a link** means taking the object (`?o`) of a row and querying again with it as the subject.
+
+### Step by step
+Fill in one row before moving to the next: the answer of each hop is the starting point of the next one.
+
+| Hop | Starts from | Question | Property | What you find |
+|---|---|---|---|---|
+| 1 | `ex:msg_demo_2` | Which activity generated the message? | `prov:wasGeneratedBy` | |
+| 2 | answer 1 | What triggered it? | `segb:triggeredByActivity` | |
+| 3 | answer 2 | Which model did it use? | `segb:usedMLModel` | |
+| 4 | answer 2 | What triggered it? | `segb:triggeredByActivity` | |
+| 5 | answer 4 | Which message did that activity generate and who sent it? | `prov:wasGeneratedBy`, `schema:sender` | |
+
+**Hint for hop 5.** Here the arrow goes the other way: the activity does not point to the message, it is the
+message that points to the activity. Look for what has your answer 4 as **object**. With a query:
+
+```sparql
+SELECT ?s ?p WHERE { ?s ?p <ADDRESS_OF_YOUR_ANSWER_4> }
+```
+
+Several rows may come out: keep the one that uses `prov:wasGeneratedBy` and then query who sent it.
+
+### Join the chain
+1. Write the path in one sentence, from ARI's answer to the original message.
+2. Write the audit query yourself with what you have seen in **C2**, **C3** and **C4** of `consultas.sparql`,
+   plus `prov:wasGeneratedBy` from the table. Using the same variable (for example, `?actividad`) in two lines
+   joins them. Start by going from the robot's message to the model and then extend it to the person's message.
+3. In your query, how do you state that the message is the robot's? Why with its URI and not with its name?
+
+### Think like an auditor
+- If the joined query returns no rows, how do you find out which link is missing?
+- The graph does not say whether the message is ethical: it says **where it came from**. Does it say **why** ARI answered that way? Separate what is recorded from what you are assuming.
+- What else would have to be recorded to audit that answer?
+- About the model `llm_demo_1` we only know that it is a model. What else would you know if it were described with
+  `mls:Run` (an execution), `mls:Implementation` (the software) and `mls:Dataset` (the data)?
+
+The scenario is synthetic: you check traceability, not whether the robot behaved well. The original scenario, with
+more steps, is in the tutorial of tag `0.3.0`: `git show 0.3.0:docs/SEGB_tutorial.rst` (run it inside the
+repository), section "Retreving the global graph" (spelled like that, with the typo of the original).
+
+**Your answer:**
+
+Check `soluciones.en.md` only after trying.
+
+---
+
+## M9. External sources (reading)
+
+Read, in this order, and write down in `conceptos.en.md` what you do not understand:
+
+1. `https://www.gsi.upm.es/ontologies/` (index of GSI ontologies).
+2. `https://www.gsi.upm.es/ontologies/segb/examples/doc/index-en.html` (Widoco documentation of the examples).
+3. `https://github.com/alvarocarrera/openrobots-ontology` (where `oro:` comes from).
+
+**Explain:** which prefix comes from which ontology, and which ontology defines `segb:`.
+
+---
+
+## Wrap-up
+
+In your work notebook, add an entry with:
+
+- which modules you did and what came out (what was verified),
+- which assumptions remain unverified,
+- what you do not understand yet (to ask Álvaro).

@@ -16,6 +16,16 @@ Uso:
     python3 publica_escenario.py --enviar             # valida y envía, un log por fichero
     python3 publica_escenario.py --carpeta otra       # usa ttl/otra/
     python3 publica_escenario.py --enviar --sin-validar   # con token logger (validar exige admin)
+
+English: publishes the TTL files of a scenario to SEGB.
+
+By default it is a rehearsal (dry run): it validates each file with POST /ttl/validate and sends NOTHING.
+To really send, pass --enviar ("send"); it checks GET /healthz/ready first. Each upload adds an entry to
+/history, so sending twice duplicates the audit trail: send it only once. Standard library only.
+Optional variables: SEGB_URL (backend URL, default http://localhost:5000) and SEGB_TOKEN (Bearer token,
+only if authentication is enabled; never printed). --carpeta ("folder") picks another subfolder of ttl/,
+and --sin-validar ("without validating") skips validation, for a logger token (validating needs admin).
+The messages it prints are in Spanish.
 """
 
 from __future__ import annotations
@@ -59,12 +69,18 @@ def call(base_url: str, path: str, payload: dict | None, token: str | None) -> t
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--url", default=os.environ.get("SEGB_URL", "http://localhost:5000"), help="URL del backend")
-    parser.add_argument("--carpeta", default="escenario", help="subcarpeta de ttl/ con los ficheros (orden alfabético)")
-    parser.add_argument("--user", default="demo_user", help="valor 'user' que se manda a la API")
+    parser.add_argument("--url", default=os.environ.get("SEGB_URL", "http://localhost:5000"),
+                        help="URL del backend / backend URL")
+    parser.add_argument("--carpeta", default="escenario",
+                        help="subcarpeta de ttl/ con los ficheros (orden alfabético) / "
+                             "subfolder of ttl/ with the files (alphabetical order)")
+    parser.add_argument("--user", default="demo_user",
+                        help="valor 'user' que se manda a la API / 'user' value sent to the API")
     parser.add_argument("--sin-validar", action="store_true",
-                        help="no llamar a /ttl/validate (exige rol admin); para publicar con un token logger")
-    parser.add_argument("--enviar", action="store_true", help="enviar de verdad (sin esto es un ensayo)")
+                        help="no llamar a /ttl/validate (exige rol admin); para publicar con un token logger / "
+                             "do not call /ttl/validate (needs role admin); to publish with a logger token")
+    parser.add_argument("--enviar", action="store_true",
+                        help="enviar de verdad (sin esto es un ensayo) / really send (without it, a dry run)")
     args = parser.parse_args()
 
     token = os.getenv("SEGB_TOKEN")  # no se imprime nunca

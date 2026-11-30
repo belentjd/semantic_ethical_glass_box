@@ -1,5 +1,7 @@
 # Soluciones
 
+English version: [`soluciones.en.md`](soluciones.en.md). Mantén ambas versiones sincronizadas.
+
 Mira cada una **solo después de intentar** el ejercicio en `ejercicios.md`.
 
 ## M4. Enviar el escenario
