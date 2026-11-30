@@ -19,7 +19,7 @@ Todo es **sintético** (`example.org`, nombres inventados). Ningún script borra
 
 ## Requisitos
 
-- Stack local levantado (`docs/getting-started/quickstart.md`). Comprobación:
+- Stack local levantado ([`docs/getting-started/quickstart.md`](../../docs/getting-started/quickstart.md)). Comprobación:
   ```bash
   curl -s localhost:5000/healthz/ready
   ```
@@ -41,7 +41,7 @@ todos los roles: solo sirve para una instalación local aislada. Con autenticaci
 Como `publica_escenario.py` valida antes de enviar, con un token `logger` hay que añadir `--sin-validar`.
 
 Para generar un token en un stack local arrancado con Docker (más detalles en
-`docs/operations/authentication-and-jwt.md`):
+[`docs/operations/authentication-and-jwt.md`](../../docs/operations/authentication-and-jwt.md)):
 
 ```bash
 docker exec -w /app/src segb-server /app/.venv/bin/python -m tools.generate_jwt \
@@ -62,7 +62,7 @@ docker exec -w /app/src segb-server /app/.venv/bin/python -m tools.generate_jwt 
 
 ## Fuentes
 
-- `ontology/segb.ttl` y `ontology/example.ttl` (en el repo).
-- Tutorial original, que ya no está en el árbol actual: `git show 0.3.0:docs/SEGB_tutorial.rst` (tag `0.3.0`). Es el escenario del que parte este worked example, con más pasos (modelos, emociones, noticias).
+- [`ontology/segb.ttl`](../../ontology/segb.ttl) y [`ontology/example.ttl`](../../ontology/example.ttl) (en el repo).
+- Tutorial original, que ya no está en el árbol actual: `git show 0.3.0:docs/SEGB_tutorial.rst` (tag `0.3.0`; ejecútalo dentro del repositorio). Es el escenario del que parte este worked example, con más pasos (modelos, emociones, noticias).
 - `https://www.gsi.upm.es/ontologies/` y `https://www.gsi.upm.es/ontologies/segb/examples/doc/index-en.html` (online).
 - `https://github.com/alvarocarrera/openrobots-ontology` (vocabulario `oro:`).

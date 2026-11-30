@@ -42,8 +42,8 @@ ex:aviso_1 a schema:Message ;
 Si SEGB tiene la autenticación activada, mira "Autenticación y roles" en `README.md`.
 
 ### Cómo lanzar una consulta
-1. Guarda **una sola** consulta en un fichero `consulta.rq`. Delante puede llevar una línea de comentario como
-   mucho: con dos, SEGB 1.3.1 la rechaza.
+1. Guarda **una sola** consulta en un fichero `consulta.rq`. Delante puede llevar líneas de comentario. En
+   SEGB 1.3.1, con dos o más seguidas, `/query` responde 422; está corregido en `main` (#58).
 2. Envíala:
 
 ```bash
@@ -324,8 +324,8 @@ Pueden salir varias filas: quédate con la que use `prov:wasGeneratedBy` y consu
   `mls:Run` (una ejecución), `mls:Implementation` (el software) y `mls:Dataset` (los datos)?
 
 El escenario es sintético: compruebas la trazabilidad, no si el robot se portó bien. El escenario original, con más
-pasos, está en el tutorial del tag `0.3.0`: `git show 0.3.0:docs/SEGB_tutorial.rst`, sección «Retrieving the
-global graph».
+pasos, está en el tutorial del tag `0.3.0`: `git show 0.3.0:docs/SEGB_tutorial.rst` (ejecútalo dentro del
+repositorio), sección «Retreving the global graph» (así, con la errata del original).
 
 **Tu respuesta:**
 
