@@ -34,7 +34,7 @@ ex:aviso_1 a schema:Message ;
 1. Arranca SEGB siguiendo los pasos 1 a 3 de `docs/getting-started/quickstart.md` (crear `.env`, arrancar el
    stack y esperar a que esté listo). **No cargues el demo UC-02 (pasos 4 y 5):** borra el grafo.
 2. Comprueba que está listo: `curl -s localhost:5000/healthz/ready` debe dar `"ready":true`.
-3. Vuelve a la carpeta de este worked example (`cd worked-example`). En `ttl/escenario/` están los cuatro
+3. Vuelve a la carpeta de este worked example (`cd examples/worked-example`). En `ttl/escenario/` están los cuatro
    ficheros, de `01_personas.ttl` a `04_respuesta.ttl`.
 
 Si SEGB tiene la autenticación activada, mira "Autenticación y roles" en `README.md`.

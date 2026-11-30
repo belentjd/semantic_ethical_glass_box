@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- `examples/worked-example/`: a self-contained worked example to learn the basics of SEGB (read a log, publish it, query
+  the graph and audit where a message came from), with a four-file synthetic scenario, exercises M1-M9, solutions,
+  queries and a dry-run-by-default publish script (#62).
+
 ### Security
 
 - The root `uv.lock` now locks `dnspython` 2.9.2 instead of 2.9.1

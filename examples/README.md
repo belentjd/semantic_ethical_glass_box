@@ -8,6 +8,7 @@ This directory contains runnable material to validate and demonstrate the SEGB s
 - `simulations/`: executable simulation use cases (UC-01 .. UC-05)
 - `notebooks/`: tutorial notebooks mapped to simulation use cases
 - `data/`: optional input data
+- `worked-example/`: self-contained learning path (in Spanish) to read a log, publish it, query the graph and audit a response; see [`worked-example/README.md`](worked-example/README.md)
 
 ## Simulation Use Cases
 
