@@ -2,6 +2,53 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `AUTH_MODE` (`none`, `local` or `oidc`) is now required. An empty or unset `SECRET_KEY` no longer turns
+  authentication off by itself, so a missing variable can no longer open the API by accident (#53). To keep the previous
+  no-auth behavior for demos set `AUTH_MODE=none`. The backend refuses to start when `AUTH_MODE` is unset or invalid, or
+  when its mode lacks the settings it needs.
+- Both compose files pass `AUTH_MODE` and fail early when it is missing.
+- Documented that in `oidc` mode signing in is not access: only members of the groups in `OIDC_ROLE_MAP` get a role,
+  everyone else gets `403` (already enforced and tested).
+- `GET /auth/mode` now also returns `auth_mode`; `auth_enabled` is unchanged.
+- An unconfigured auth mode fails closed with `503` instead of granting access.
+- **Breaking:** `AUTH_MODE=local` no longer uses HS256 and `SECRET_KEY`. Tokens are signed offline with a private key
+  (EdDSA by default, or RSA) and the backend holds only public keys, one `<kid>.pub` per key in the directory set in
+  `SEGB_LOCAL_PUBLIC_KEYS`. A leaked server configuration can no longer mint tokens, and a leaked private key is
+  contained to its `kid`: delete that `.pub` and restart, and tokens signed with other keys keep working. `iss` and `aud`
+  are now issued and required (`SEGB_TOKEN_ISSUER` and `SEGB_TOKEN_AUDIENCE`, default `segb`). The backend refuses to
+  start while `SECRET_KEY` is set. To migrate, see "Upgrading From HS256 Tokens" in
+  `docs/operations/authentication-and-jwt.md`.
+- `tools.generate_jwt` signs with `--private-key-file` and `--kid`, and a new `keygen` command creates key pairs
+  (private key written with mode `0600`, never overwritten). `--secret-env`, `--secret-file` and `--allow-weak-secret`
+  are removed.
+
+### Added
+
+- `AUTH_MODE=oidc` accepts access tokens from an external OIDC provider such as EGI Check-in. It discovers and caches
+  the provider's keys (refreshed on an unknown `kid`, rate limited), verifies signature, `iss`, `aud` and lifetime,
+  accepts asymmetric algorithms only, and maps `eduperson_entitlement` values to `logger`, `auditor` and `admin` through
+  `OIDC_ROLE_MAP`, with a UserInfo fallback. It fails closed when the provider cannot be reached (#56). It is tested
+  against a Keycloak container but not yet proven end to end against a real EGI Check-in (no `aud` in EGI tokens, role
+  mapping and service-client tokens untried); the open checks are tracked in #66.
+- Both compose files mount `SEGB_PUBLIC_KEYS_DIR` (default `./keys`) at `/keys` and pass the `SEGB_*` and `OIDC_*`
+  settings.
+- Dependency `pyjwt[crypto]` (adds `cryptography`).
+- Optional `keycloak` profile in `docker-compose.dev.yml`: a throwaway Keycloak with a dev realm to try `AUTH_MODE=oidc` locally,
+  bound to `127.0.0.1:8081` and refusing to start without `SEGB_DEV_CLIENT_SECRET` and `KEYCLOAK_ADMIN_PASSWORD`. Not part of the
+  default stack. See `docs/operations/authentication-and-jwt.md`.
+- Authentication test matrix (`apps/backend/tests/integration/test_auth_matrix.py`): every route against every role in
+  `local`, `oidc`, `none` and unconfigured mode, including invalid-signature, tampered, unsigned, HMAC, missing-claim and
+  multi-role tokens, plus a check that the matrix and `docs/reference/api-and-roles.md` agree (#54). Startup tests run
+  the real lifespan and check that a missing or inconsistent configuration stops the backend and that `/auth/mode`
+  reports the active mode (#53). Opt-in tests against a disposable Keycloak (`SEGB_INTEGRATION=1`) cover `AUTH_MODE=oidc` end to end,
+  including the package's token provider, and how a disabled client, a changed role and a rotated signing key reach
+  SEGB (#56).
+- `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
+  `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
+  on `401`. A static `SEGB_API_TOKEN` keeps working (#57).
+
 ### Security
 
 - The root `uv.lock` now locks `dnspython` 2.9.2 instead of 2.9.1

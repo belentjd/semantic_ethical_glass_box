@@ -127,6 +127,8 @@ Environment variables for `build_http_shared_context_resolver_from_env()`:
 - General SEGB API configuration (recommended):
   - `SEGB_API_URL`
   - `SEGB_API_TOKEN` (only when backend auth is enabled)
+  - `SEGB_OIDC_TOKEN_URL`, `SEGB_OIDC_CLIENT_ID`, `SEGB_OIDC_CLIENT_SECRET` (when the backend uses
+    `AUTH_MODE=oidc`: the token is obtained and refreshed automatically; they take precedence over `SEGB_API_TOKEN`)
 - Optional:
   - `SEGB_SHARED_CONTEXT_TIMEOUT_SECONDS` (must be `> 0`, default `5.0`)
   - `SEGB_SHARED_CONTEXT_VERIFY_TLS` (`true`/`false`, default `true`)

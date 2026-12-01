@@ -9,6 +9,7 @@ from dataclasses import dataclass
 
 from fastapi import FastAPI
 
+from core import security
 from core.settings import BackendSettings
 from models.virtuoso_graph_store import VirtuosoGraphStoreAdapter
 from models.virtuoso_model import VirtuosoModel
@@ -89,6 +90,14 @@ def create_lifespan(*, settings: BackendSettings, logger: logging.Logger):
     @contextlib.asynccontextmanager
     async def lifespan(app: FastAPI):
         logger.info("Starting SEGB backend.")
+        try:
+            auth_mode = security.configure_auth()
+        except security.AuthConfigError as error:
+            logger.error("Invalid authentication configuration: %s", error)
+            raise SystemExit(1)
+        logger.info("Authentication mode: %s", auth_mode.value)
+        if auth_mode is security.AuthMode.NONE:
+            logger.warning("AUTH_MODE=none: authentication is disabled and every request has every role.")
         app.state.services = build_services(settings)
         services: RuntimeServices = app.state.services
 

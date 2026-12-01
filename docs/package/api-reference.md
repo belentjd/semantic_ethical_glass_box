@@ -638,7 +638,8 @@ SEGBPublisher(
 | Parameter | Meaning | Typical choice |
 |---|---|---|
 | `base_url` | backend base URL | `http://localhost:5000` |
-| `token` | JWT when auth is enabled | `os.getenv("SEGB_API_TOKEN")` |
+| `token` | static JWT when auth is enabled | `os.getenv("SEGB_API_TOKEN")` |
+| `token_provider` | callable that returns a fresh token, instead of `token` | `build_token_provider_from_env()` |
 | `default_user` | user field sent to backend | robot/runtime name |
 | `timeout_seconds` | HTTP timeout | `20.0` |
 | `verify_tls` | TLS verification | `True` |
@@ -673,6 +674,76 @@ Calls `/ttl/delete_all`. Use for demos and controlled resets, not for normal run
 Retries queued payloads from `queue_file` and keeps only the ones that still fail.
 
 <a id="httpsharedcontextresolver"></a>
+## ClientCredentialsTokenProvider
+
+Gets bearer tokens for a SEGB backend running with `AUTH_MODE=oidc`, using the OAuth2 Client Credentials grant. It
+caches the token and fetches a new one shortly before it expires, so long-running robots and services never hold an
+expired token. Pass it to `SEGBPublisher` or `HTTPSharedContextResolver` as `token_provider`.
+
+```python
+ClientCredentialsTokenProvider(
+    *,
+    token_url: str,
+    client_id: str,
+    client_secret: str,
+    scope: str | None = None,
+    timeout_seconds: float = 10.0,
+    verify_tls: bool = True,
+    refresh_margin_seconds: float = 60.0,
+    allow_insecure_http: bool = False,
+    session: requests.Session | None = None,
+)
+```
+
+- Calling the provider (or `get_token()`) returns a valid token. It is thread-safe: concurrent callers share one request.
+- `invalidate()` forgets the cached token. `SEGBPublisher` and `HTTPSharedContextResolver` call it and retry once when
+  the API answers `401`.
+- The client secret is sent only to `token_url`, with HTTP Basic authentication. It never appears in error messages or
+  `repr()`. A plain `http` `token_url` is refused unless the host is local or `allow_insecure_http=True`.
+- If no token can be obtained it raises `TokenAcquisitionError` (a `RuntimeError`). `SEGBPublisher` then queues the log
+  in `queue_file` as it does for any other publish failure, and `HTTPSharedContextResolver` falls back to local
+  resolution unless `raise_on_error=True`.
+
+**Example**
+
+```python
+from semantic_log_generator import ClientCredentialsTokenProvider, SEGBPublisher
+
+publisher = SEGBPublisher(
+    base_url="https://segb.example.org",
+    token_provider=ClientCredentialsTokenProvider(
+        token_url="https://aai.egi.eu/auth/realms/egi/protocol/openid-connect/token",
+        client_id="narratia-backend",
+        client_secret=os.environ["SEGB_OIDC_CLIENT_SECRET"],
+    ),
+    queue_file="~/.cache/segb/publish.queue",
+)
+```
+
+Use either `token` or `token_provider`, not both.
+
+## build_token_provider_from_env
+
+```python
+build_token_provider_from_env(*, env: Mapping[str, str] | None = None) -> ClientCredentialsTokenProvider | None
+```
+
+Builds a provider from environment variables, or returns `None` when none of them is set:
+
+- `SEGB_OIDC_TOKEN_URL`, `SEGB_OIDC_CLIENT_ID`, `SEGB_OIDC_CLIENT_SECRET`: all three or none (a partial set raises
+  `ValueError`)
+- optional: `SEGB_OIDC_SCOPE`, `SEGB_OIDC_TIMEOUT_SECONDS` (`> 0`, default `10`), `SEGB_OIDC_VERIFY_TLS` (default
+  `true`), `SEGB_OIDC_ALLOW_INSECURE_HTTP` (default `false`)
+
+```python
+provider = build_token_provider_from_env()
+publisher = SEGBPublisher(
+    base_url=os.environ["SEGB_API_URL"],
+    token=None if provider else os.getenv("SEGB_API_TOKEN"),
+    token_provider=provider,
+)
+```
+
 ## HTTPSharedContextResolver
 
 Callable resolver for backend shared-context resolution.
@@ -684,6 +755,7 @@ HTTPSharedContextResolver(
     *,
     base_url: str,
     token: str | None = None,
+    token_provider: Callable[[], str] | None = None,
     timeout_seconds: float = 5.0,
     verify_tls: bool = True,
     raise_on_error: bool = False,
@@ -719,6 +791,8 @@ Builds a resolver from environment variables:
 
 - `SEGB_API_URL`
 - `SEGB_API_TOKEN`
+- `SEGB_OIDC_TOKEN_URL`, `SEGB_OIDC_CLIENT_ID`, `SEGB_OIDC_CLIENT_SECRET` (see
+  [`build_token_provider_from_env`](#build_token_provider_from_env); they take precedence over `SEGB_API_TOKEN`)
 - `SEGB_SHARED_CONTEXT_TIMEOUT_SECONDS`
 - `SEGB_SHARED_CONTEXT_VERIFY_TLS`
 - `SEGB_SHARED_CONTEXT_RAISE_ON_ERROR`

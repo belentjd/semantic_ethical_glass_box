@@ -46,8 +46,8 @@ PYTHONPATH=packages/semantic_log_generator/src:apps/backend/src \
 cd apps/frontend/segb-ui && npm run test:run             # frontend; also `npm run type-check`, `npm run build`
 ```
 
-Backend integration tests that need a real Virtuoso are skipped unless `SEGB_INTEGRATION=1` (needs a working `docker`
-CLI; pulls a digest-pinned Virtuoso image). Never replace database privilege tests with mocks. Details in `tests/README.md`.
+Backend integration tests that need a real Virtuoso or Keycloak (`test_oidc_keycloak_real.py`) are skipped unless `SEGB_INTEGRATION=1` (needs a working `docker`
+CLI; pulls digest-pinned images). `test_auth_matrix.py` runs offline and must be updated when a route or its roles change. Never replace database privilege tests with mocks. Details in `tests/README.md`.
 
 ### Docs
 
@@ -60,7 +60,7 @@ Entry point `main.py`; layers (see `apps/backend/README.md` for the full endpoin
 - `api/` — FastAPI app, `routers/`, `deps.py` (auth dependencies), `schemas.py`
 - `services/` — use cases (`LogService`, `SharedContextService`, `SystemLogService`), `ttl_validation.py`, `ports.py`
 - `models/` — Virtuoso adapters (`virtuoso_model.py`, `virtuoso_graph_store.py`)
-- `core/` — `settings.py`, `security.py`, `logging.py`
+- `core/` — `settings.py`, `security.py` (auth modes), `local_auth.py` (public-key keyring), `oidc.py`, `logging.py`
 - `utils/` — shared-context engine, audit, prefix and query-scope helpers
 - `tools/generate_jwt.py` — CLI to create JWTs
 
@@ -74,7 +74,7 @@ Key behaviour:
 
 ## Auth
 
-`SECRET_KEY` empty or unset: auth disabled, every request has all roles (local demos only). Set: HS256 JWT required, roles `logger`, `auditor`, `admin` enforced per route. Generate tokens with `apps/backend/src/tools/generate_jwt.py`; see `docs/operations/authentication-and-jwt.md`.
+`AUTH_MODE` is required (`none`, `local`, `oidc`); the backend refuses to start without it. `none`: auth disabled, every request has all roles (local demos only, `SECRET_KEY` must be empty). `local`: JWT signed offline with a private key, verified against public keys in `SEGB_LOCAL_PUBLIC_KEYS` (by `kid`), roles `logger`, `auditor`, `admin` enforced per route. `oidc`: access token from an external OIDC provider (`core/oidc.py`), entitlements mapped to roles. `SECRET_KEY` no longer exists and makes the backend refuse to start. See `docs/architecture/adr-identity.md`. Create keys and tokens with `apps/backend/src/tools/generate_jwt.py` (`keygen` command); see `docs/operations/authentication-and-jwt.md`. Never commit `*.key` private keys.
 
 Never commit `.env`, `*.env` (gitignored), `SECRET_KEY` or real tokens, and never print them in output.
 

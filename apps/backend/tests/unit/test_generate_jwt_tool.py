@@ -1,106 +1,146 @@
 import argparse
+import asyncio
 import json
 import os
-from pathlib import Path
+import stat
 import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
-from tools.generate_jwt import (
-    MIN_SECRET_LENGTH,
-    _build_payload,
-    _resolve_secret,
-    _validate_inputs,
-    main,
-)
+import jwt
+
+from core.auth_types import TokenRejectedError
+from core.local_auth import LocalVerifier, load_keyring
+from tools.generate_jwt import _build_payload, _validate_inputs, main
 
 
 def _args(**overrides: object) -> argparse.Namespace:
     data = {
+        "private_key_file": "unused.key",
+        "kid": "2026-lab",
         "username": "admin_user",
         "name": "Admin User",
         "roles": ["admin"],
         "expires_in": 3600,
         "not_before_delay": 0,
-        "secret_env": "SECRET_KEY",
-        "secret_file": None,
-        "allow_weak_secret": False,
+        "issuer": "segb",
+        "audience": "segb",
         "json": False,
     }
     data.update(overrides)
     return argparse.Namespace(**data)
 
 
-class TestGenerateJwtTool(unittest.TestCase):
-    def test_resolve_secret_prefers_secret_file_over_env(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp_dir:
-            secret_file = Path(tmp_dir) / "secret.txt"
-            secret_file.write_text("from_file_secret_value\n", encoding="utf-8")
-            with patch.dict(os.environ, {"SECRET_KEY": "from_env_secret_value"}, clear=False):
-                resolved = _resolve_secret(secret_env="SECRET_KEY", secret_file=str(secret_file))
-
-        self.assertEqual(resolved, "from_file_secret_value")
-
-    def test_validate_inputs_rejects_weak_secret_without_override(self) -> None:
-        args = _args()
-        with self.assertRaisesRegex(ValueError, "too short"):
-            _validate_inputs(args, secret="x" * (MIN_SECRET_LENGTH - 1))
-
-    def test_build_payload_deduplicates_roles(self) -> None:
-        args = _args(roles=["admin", "admin", "auditor"])
+class TestPayload(unittest.TestCase):
+    def test_build_payload_deduplicates_roles_and_sets_issuer_and_audience(self) -> None:
         uuid_mock = Mock()
         uuid_mock.hex = "fixed-jti"
         with patch("tools.generate_jwt.time.time", return_value=1_700_000_000), patch(
-            "tools.generate_jwt.uuid4",
-            return_value=uuid_mock,
+            "tools.generate_jwt.uuid4", return_value=uuid_mock
         ):
-            payload = _build_payload(args)
+            payload = _build_payload(_args(roles=["admin", "admin", "auditor"]))
 
-        self.assertEqual(payload["username"], "admin_user")
-        self.assertEqual(payload["roles"], ["admin", "auditor"])
-        self.assertEqual(payload["iat"], 1_700_000_000)
-        self.assertEqual(payload["nbf"], 1_700_000_000)
-        self.assertEqual(payload["exp"], 1_700_003_600)
-        self.assertEqual(payload["jti"], "fixed-jti")
+        self.assertEqual(
+            payload,
+            {
+                "username": "admin_user",
+                "roles": ["admin", "auditor"],
+                "iss": "segb",
+                "aud": "segb",
+                "iat": 1_700_000_000,
+                "nbf": 1_700_000_000,
+                "exp": 1_700_003_600,
+                "jti": "fixed-jti",
+                "name": "Admin User",
+            },
+        )
 
-    def test_main_returns_error_code_when_inputs_are_invalid(self) -> None:
-        args = _args(allow_weak_secret=False)
-        with (
-            patch("tools.generate_jwt._parse_args", return_value=args),
-            patch("tools.generate_jwt._resolve_secret", return_value="short"),
-            patch("tools.generate_jwt.print") as print_mock,
+    def test_validate_inputs_rejects_bad_values(self) -> None:
+        for overrides, message in (
+            ({"username": "  "}, "--username"),
+            ({"kid": "../escape"}, "--kid"),
+            ({"kid": ""}, "--kid"),
+            ({"issuer": " "}, "--issuer"),
+            ({"expires_in": 5}, "--expires-in"),
+            ({"expires_in": 10**9}, "--expires-in"),
+            ({"not_before_delay": -1}, "--not-before-delay"),
         ):
-            code = main([])
+            with self.subTest(overrides=overrides), self.assertRaisesRegex(ValueError, message):
+                _validate_inputs(_args(**overrides))
 
-        self.assertEqual(code, 2)
-        print_mock.assert_called()
 
-    def test_main_prints_json_when_requested(self) -> None:
-        args = _args(json=True)
-        payload = {
-            "username": "admin_user",
-            "roles": ["admin"],
-            "iat": 1_700_000_000,
-            "nbf": 1_700_000_000,
-            "exp": 1_700_003_600,
-            "jti": "fixed-jti",
-        }
-        with (
-            patch("tools.generate_jwt._parse_args", return_value=args),
-            patch("tools.generate_jwt._resolve_secret", return_value="x" * MIN_SECRET_LENGTH),
-            patch("tools.generate_jwt._build_payload", return_value=payload),
-            patch("tools.generate_jwt.jwt.encode", return_value="jwt-token-123"),
-            patch("tools.generate_jwt.print") as print_mock,
-        ):
-            code = main([])
+class TestKeygenAndSigning(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.dir = Path(directory.name)
 
+    def _keygen(self, kid: str = "2026-lab", *extra: str) -> int:
+        return main(["keygen", "--kid", kid, "--out-dir", str(self.dir), *extra])
+
+    def _sign(self, kid: str = "2026-lab", *extra: str) -> dict[str, object]:
+        with patch("tools.generate_jwt.print") as print_mock:
+            code = main(
+                ["--private-key-file", str(self.dir / f"{kid}.key"), "--kid", kid, "--username", "robot1",
+                 "--role", "logger", "--json", *extra]
+            )
         self.assertEqual(code, 0)
-        print_mock.assert_called_once()
-        output = json.loads(print_mock.call_args.args[0])
-        self.assertEqual(output["token"], "jwt-token-123")
-        self.assertEqual(output["username"], "admin_user")
-        self.assertEqual(output["roles"], ["admin"])
-        self.assertEqual(output["algorithm"], "HS256")
+        return json.loads(print_mock.call_args.args[0])
+
+    def test_keygen_writes_a_private_key_only_the_owner_can_read(self) -> None:
+        self.assertEqual(self._keygen(), 0)
+
+        mode = stat.S_IMODE(os.stat(self.dir / "2026-lab.key").st_mode)
+        self.assertEqual(mode & 0o077, 0)
+        self.assertTrue((self.dir / "2026-lab.pub").read_bytes().startswith(b"-----BEGIN PUBLIC KEY-----"))
+
+    def test_keygen_never_overwrites_a_key(self) -> None:
+        self.assertEqual(self._keygen(), 0)
+        original = (self.dir / "2026-lab.key").read_bytes()
+
+        self.assertEqual(self._keygen(), 2)
+        self.assertEqual((self.dir / "2026-lab.key").read_bytes(), original)
+
+    def test_keygen_refuses_a_path_like_kid(self) -> None:
+        self.assertEqual(self._keygen("../x"), 2)
+        self.assertEqual(list(self.dir.iterdir()), [])
+
+    def test_a_signed_token_verifies_against_the_keyring_built_from_the_same_directory(self) -> None:
+        for kind in ("ed25519", "rsa"):
+            with self.subTest(kind=kind):
+                kid = f"key-{kind}"
+                self.assertEqual(self._keygen(kid, "--kind", kind), 0)
+                result = self._sign(kid, "--expires-in", "600")
+
+                verifier = LocalVerifier(load_keyring(str(self.dir)), issuer="segb", audience="segb")
+                identity = asyncio.run(verifier.verify(result["token"]))  # type: ignore[arg-type]
+                self.assertEqual((identity.username, identity.roles), ("robot1", ["logger"]))
+                self.assertEqual(result["kid"], kid)
+                self.assertEqual(jwt.get_unverified_header(result["token"])["kid"], kid)  # type: ignore[arg-type]
+
+    def test_a_token_for_another_audience_is_rejected(self) -> None:
+        self.assertEqual(self._keygen(), 0)
+        result = self._sign("2026-lab", "--audience", "someone-else")
+
+        verifier = LocalVerifier(load_keyring(str(self.dir)), issuer="segb", audience="segb")
+        with self.assertRaises(TokenRejectedError):
+            asyncio.run(verifier.verify(result["token"]))  # type: ignore[arg-type]
+
+    def test_signing_fails_cleanly_without_a_usable_private_key(self) -> None:
+        missing = main(["--private-key-file", str(self.dir / "nope.key"), "--kid", "k", "--username", "u",
+                        "--role", "logger"])
+        (self.dir / "garbage.key").write_text("not a key", encoding="utf-8")
+        garbage = main(["--private-key-file", str(self.dir / "garbage.key"), "--kid", "k", "--username", "u",
+                        "--role", "logger"])
+
+        self.assertEqual((missing, garbage), (2, 2))
+
+    def test_signing_rejects_a_public_key_file(self) -> None:
+        self.assertEqual(self._keygen(), 0)
+        code = main(["--private-key-file", str(self.dir / "2026-lab.pub"), "--kid", "2026-lab", "--username", "u",
+                     "--role", "logger"])
+        self.assertEqual(code, 2)
 
 
 if __name__ == "__main__":
