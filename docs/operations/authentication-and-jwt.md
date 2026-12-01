@@ -146,7 +146,9 @@ How it behaves:
 - **Identity.** `username` is the token `sub`, a stable identifier that carries no email or name. The audit trail
   records it, never an identity claimed in a request payload.
 - **Roles.** A valid token whose entitlements match nothing in the role map is accepted but has no role, so protected
-  routes answer `403`.
+  routes answer `403`. Signing in at the provider proves who a person is, it does not give access to SEGB. Access
+  exists only while the person belongs to a group listed in `OIDC_ROLE_MAP`, and the maintainer or the admin of that
+  group decides who is in it. SEGB keeps no list of allowed users of its own.
 - **Machine clients.** Services get tokens with the OAuth2 Client Credentials grant. The audience must include SEGB's
   client id, which usually needs an audience mapper on the provider.
 - **Keys.** The provider's keys are discovered from `/.well-known/openid-configuration`, cached, refreshed hourly and

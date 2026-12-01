@@ -9,6 +9,8 @@
   no-auth behavior for demos set `AUTH_MODE=none`. The backend refuses to start when `AUTH_MODE` is unset or invalid, or
   when its mode lacks the settings it needs.
 - Both compose files pass `AUTH_MODE` and fail early when it is missing.
+- Documented that in `oidc` mode signing in is not access: only members of the groups in `OIDC_ROLE_MAP` get a role,
+  everyone else gets `403` (already enforced and tested).
 - `GET /auth/mode` now also returns `auth_mode`; `auth_enabled` is unchanged.
 - An unconfigured auth mode fails closed with `503` instead of granting access.
 - **Breaking:** `AUTH_MODE=local` no longer uses HS256 and `SECRET_KEY`. Tokens are signed offline with a private key

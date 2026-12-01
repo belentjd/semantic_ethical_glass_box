@@ -217,7 +217,7 @@ Public routes keep working in every case.
 | Service credentials | The client secret lives in a secret store or the process environment and is sent only to the token endpoint. The package refuses a plain-http token endpoint unless it is local or explicitly allowed |
 | Service tokens | Kept in memory, renewed before they expire, renewed once more if SEGB answers `401` |
 | Browser (`local`) | Pasted token in `sessionStorage`, cleared when the tab closes. Known XSS exposure |
-| Browser (`oidc`, planned) | Authorization Code with PKCE as a public client, tokens in memory, no refresh token kept by SEGB |
+| Browser (`oidc`, planned) | Authorization Code with PKCE as a public client, tokens in memory, no refresh token kept by SEGB. Sign-in alone grants nothing: without a mapped group the person gets `403` |
 | Expiry | Set by the provider (`oidc`) or by `--expires-in` (`local`, default 1 h, cap 30 days) |
 | Revocation | By the provider (`oidc`), by removing the key (`local`). Nothing at SEGB level |
 | Key rotation | `local`: add a key, issue with it, retire the old one. `oidc`: the provider rotates, SEGB follows through JWKS |
@@ -279,7 +279,7 @@ apart. Audit entries written in `oidc` mode keep their `sub` identity after a ro
 | D6 | Group names for the roles and who creates them | For example `urn:mace:egi.eu:group:vo.chcloud.eu:segb:role=<role>#aai.egi.eu` | As shown. Owner: VO manager | Open: needs ECHOES |
 | D7 | Client registration | One client per Narratia deployment, or per instance | Per deployment | **Decided 2026-12-01: per deployment.** Registering the client needs access |
 | D8 | Immediate revocation | Token introspection on each request, or none | None. Accept the token-lifetime bound | **Decided 2026-12-01: none.** Revisit if D3 turns out long |
-| D9 | Browser sign-in | Authorization Code + PKCE through the provider, or keep pasting tokens | PKCE, as a separate change | **Decided 2026-12-01: PKCE, later, as a separate change** |
+| D9 | Browser sign-in | Authorization Code + PKCE through the provider, or keep pasting tokens | PKCE, as a separate change | **Decided 2026-12-01: PKCE, later, as a separate change.** Signing in is not access: roles come only from provider groups (see 4.2), so a person outside the role groups signs in and gets `403` on every route. No SEGB-side allow-list (considered, rejected: a new store, admin routes and audit for no gain over group membership) |
 | D10 | Whether service clients must request `openid` for UserInfo | Check on the real provider | Not verified there. The Keycloak test requests it | Open: needs a service client at the real provider |
 | D11 | L2 conformance declaration for SEGB | Declare it with the evidence in section 11 | Declare it once D5 and D6 are done | Open: after D5 and D6 |
 
