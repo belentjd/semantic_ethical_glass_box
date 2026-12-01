@@ -58,7 +58,14 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                 "ISQL_TEST_STORE_LOG": str(store_log),
                 "VIRTUOSO_READER_POLICY_FILE": str(Path(directory) / manifest_name),
             }
-            result = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=10)
+            result = subprocess.run(
+                ["sh", str(SCRIPT)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                stdin=subprocess.DEVNULL,  # never inherit the caller's stdin: the fake isql would read it
+            )
             self.store_call = store_log.read_text(encoding="utf-8") if store_log.exists() else ""
             return result
 
@@ -120,7 +127,14 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                         **os.environ, "VIRTUOSO_ADMIN_PASSWORD": "admin-pw", "VIRTUOSO_READER_PASSWORD": password,
                         "PATH": f"{directory}:{os.environ.get('PATH', '')}",
                     }
-                    result = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=10)
+                    result = subprocess.run(
+                        ["sh", str(SCRIPT)],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        stdin=subprocess.DEVNULL,  # never inherit the caller's stdin: the fake isql would read it
+                    )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("line breaks", result.stderr)
 
@@ -142,7 +156,14 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                 "VIRTUOSO_ADMIN_PASSWORD": "admin-pw", "VIRTUOSO_READER_PASSWORD": "a$HHMMSS$$b$",
                 "ISQL_TEST_STDIN": str(stdin_log), "VIRTUOSO_READER_POLICY_FILE": str(Path(directory) / "none"),
             }
-            subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=10)
+            subprocess.run(
+                ["sh", str(SCRIPT)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                stdin=subprocess.DEVNULL,  # never inherit the caller's stdin: the fake isql would read it
+            )
             statement = stdin_log.read_text(encoding="utf-8")
         call = [line for line in statement.splitlines() if line.startswith("DB.DBA.SEGB_PROVISION_QUERY_READER (")][0]
         self.assertNotIn("$", call)
