@@ -40,8 +40,15 @@ Requires a working `docker` CLI. The image `openlink/virtuoso-opensource-7:7.2.1
 
 `apps/backend/tests/integration/test_auth_matrix.py` runs offline. It calls every route through the real router with the
 real token verification of each auth mode (`local`, `oidc` against a simulated provider with real signatures, `none` and
-an unconfigured mode) and checks status codes per role. It also fails if a route is missing from the matrix or if the
-matrix disagrees with `docs/reference/api-and-roles.md`.
+an unconfigured mode) and checks status codes per role, including tokens with several roles. It refuses missing,
+malformed, expired, unsigned, HMAC-signed, wrongly signed and payload-edited tokens, wrong issuer or audience, and each
+missing required claim, and checks that the audit trail records the token identity rather than a user named in the
+request. It also fails if a route is missing from the matrix or if the matrix disagrees with
+`docs/reference/api-and-roles.md`.
+
+`apps/backend/tests/unit/test_auth_startup.py` runs the real startup (lifespan): the backend must refuse to start, before
+building any service, with no `AUTH_MODE`, an unknown one, a leftover `SECRET_KEY`, `local` without keys or `oidc`
+without its settings, and `GET /auth/mode` must report the mode that is really active.
 
 `test_oidc_keycloak_real.py` runs `AUTH_MODE=oidc` against a real Keycloak and is opt-in like the Virtuoso suites:
 

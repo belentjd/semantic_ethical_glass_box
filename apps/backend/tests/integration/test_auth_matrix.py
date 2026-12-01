@@ -134,18 +134,30 @@ class TestRouteInventory(unittest.TestCase):
 
 
 class AuthMatrix:
-    """Behaviour every authenticated mode must show. Subclasses supply the mode and its tokens."""
+    """Behaviour every authenticated mode must show. Subclasses supply the mode and how its tokens are made."""
 
     client: TestClient
     store: FakeVirtuosoStore
+    identity = ""  # what the audit trail must record for tokens of this mode
+    mode_name = ""  # what GET /auth/mode must report
+    kid = ""  # key id carried by this mode's tokens
+    required_claims: tuple[str, ...] = ()
 
     def activate(self):  # context manager that turns the mode on
         raise NotImplementedError
 
-    def token(self, role: str, **overrides: object) -> str:
+    def claims(self, granted: tuple[str, ...], **overrides: object) -> dict:
+        """Valid claims for a caller with the `granted` roles. A None override removes the claim."""
         raise NotImplementedError
 
-    identity = ""  # what the audit trail must record for tokens of this mode
+    def sign(self, claims: dict, key: object = None) -> str:
+        """Signs claims with the mode's trusted key, or with `key`."""
+        raise NotImplementedError
+
+    foreign_key: object  # a key the backend does not trust, of the same type as the trusted one
+
+    def token(self, *roles: str, **overrides: object) -> str:
+        return self.sign(self.claims(roles, **overrides))
 
     def setUp(self) -> None:
         self.client, self.store = _app()
@@ -156,11 +168,22 @@ class AuthMatrix:
     def assertAuth(self, response, expected: int, route: Route, who: str) -> None:
         self.assertEqual(response.status_code, expected, f"{who} on {route.method} {route.url}: {response.text[:200]}")
 
+    def assertAllProtectedRoutesRefuse(self, token: str, status: int, who: str) -> None:
+        for route in PROTECTED:
+            with self.subTest(route=route.key, token=who):
+                self.assertAuth(_call(self.client, route, token), status, route, who)
+
     def test_public_routes_need_no_token(self) -> None:
         for route in MATRIX:
             if route.allowed is None:
                 response = _call(self.client, route)
                 self.assertNotIn(response.status_code, (401, 403), route.url)
+
+    def test_the_auth_mode_endpoint_reports_the_active_mode(self) -> None:
+        response = self.client.get("/auth/mode")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"auth_mode": self.mode_name, "auth_enabled": True})
 
     def test_protected_routes_refuse_a_missing_or_malformed_token_with_401(self) -> None:
         for route in PROTECTED:
@@ -181,6 +204,17 @@ class AuthMatrix:
                     else:
                         self.assertAuth(response, 403, route, role)
 
+    def test_a_token_with_several_roles_reaches_the_routes_of_any_of_them(self) -> None:
+        for roles in (("logger", "auditor"), ("logger", "admin"), ("auditor", "logger", "admin")):
+            token = self.token(*roles)
+            for route in PROTECTED:
+                with self.subTest(roles=roles, route=route.key):
+                    response = _call(self.client, route, token)
+                    if set(roles) & route.allowed:
+                        self.assertNotIn(response.status_code, (401, 403), f"{roles} on {route.key}")
+                    else:
+                        self.assertAuth(response, 403, route, str(roles))
+
     def test_public_routes_still_work_with_a_valid_token(self) -> None:
         token = self.token("auditor")
         for route in MATRIX:
@@ -188,22 +222,34 @@ class AuthMatrix:
                 self.assertNotIn(_call(self.client, route, token).status_code, (401, 403), route.url)
 
     def test_an_expired_token_is_refused_everywhere(self) -> None:
-        token = self.token("admin", exp=int(time.time()) - 3600)
-        for route in PROTECTED:
-            with self.subTest(route=route.key):
-                self.assertAuth(_call(self.client, route, token), 401, route, "expired")
+        self.assertAllProtectedRoutesRefuse(self.token("admin", exp=int(time.time()) - 3600), 401, "expired")
 
     def test_a_token_for_another_audience_is_refused(self) -> None:
-        token = self.token("admin", aud="another-service")
-        for route in PROTECTED:
-            with self.subTest(route=route.key):
-                self.assertAuth(_call(self.client, route, token), 401, route, "wrong audience")
+        self.assertAllProtectedRoutesRefuse(self.token("admin", aud="another-service"), 401, "wrong audience")
 
     def test_a_token_from_another_issuer_is_refused(self) -> None:
-        token = self.token("admin", iss="https://evil.example")
-        for route in PROTECTED:
-            with self.subTest(route=route.key):
-                self.assertAuth(_call(self.client, route, token), 401, route, "wrong issuer")
+        self.assertAllProtectedRoutesRefuse(self.token("admin", iss="https://evil.example"), 401, "wrong issuer")
+
+    def test_a_token_missing_a_required_claim_is_refused_everywhere(self) -> None:
+        for claim in self.required_claims:
+            self.assertAllProtectedRoutesRefuse(self.token("admin", **{claim: None}), 401, f"no {claim}")
+
+    def test_a_token_signed_with_an_untrusted_key_is_refused_even_under_a_known_kid(self) -> None:
+        forged = self.sign(self.claims(("admin",)), key=self.foreign_key)
+        self.assertAllProtectedRoutesRefuse(forged, 401, "invalid signature")
+
+    def test_a_token_whose_payload_was_edited_after_signing_is_refused(self) -> None:
+        header, _, signature = self.token("logger").split(".")
+        escalated = self.token("admin").split(".")[1]  # the admin payload, with the logger's signature
+        self.assertAllProtectedRoutesRefuse(f"{header}.{escalated}.{signature}", 401, "tampered payload")
+
+    def test_a_token_signed_with_a_shared_secret_is_refused(self) -> None:
+        hmac_token = jwt.encode(self.claims(("admin",)), "k" * 32, algorithm="HS256", headers={"kid": self.kid})
+        self.assertAllProtectedRoutesRefuse(hmac_token, 401, "HS256")
+
+    def test_an_unsigned_token_is_refused(self) -> None:
+        unsigned = jwt.encode(self.claims(("admin",)), key=None, algorithm="none", headers={"kid": self.kid})
+        self.assertAllProtectedRoutesRefuse(unsigned, 401, "unsigned")
 
     def test_the_audit_trail_records_the_token_identity_not_the_claimed_user(self) -> None:
         response = self.client.post(
@@ -216,31 +262,59 @@ class AuthMatrix:
         self.assertEqual(self.store.audits[-1].username, self.identity)
         self.assertEqual(self.store.audits[-1].roles, ("logger",))
 
+    def test_the_legacy_log_route_audits_the_token_identity_too(self) -> None:
+        response = self.client.post(
+            "/log",
+            content=TTL,
+            headers={"authorization": f"Bearer {self.token('logger')}", "content-type": "text/turtle"},
+        )
+
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual((self.store.audits[-1].username, self.store.audits[-1].route), (self.identity, "POST /log"))
+
 
 class TestLocalMode(AuthMatrix, unittest.TestCase):
     identity = "robot"
+    mode_name = "local"
+    kid = "lab"
+    required_claims = ("username", "roles", "exp", "iss", "aud")
 
     @classmethod
     def setUpClass(cls) -> None:
         private_pem, public_pem = generate_keypair("ed25519")
         cls.private_key = serialization.load_pem_private_key(private_pem, password=None)
         cls.public_key = serialization.load_pem_public_key(public_pem)
+        cls.foreign_key = serialization.load_pem_private_key(generate_keypair("ed25519")[0], password=None)
 
     def activate(self):
-        verifier = LocalVerifier({"lab": KeyringEntry(self.public_key, "EdDSA")}, issuer="segb", audience="segb")
+        verifier = LocalVerifier({self.kid: KeyringEntry(self.public_key, "EdDSA")}, issuer="segb", audience="segb")
         return mock.patch.multiple(security, AUTH_MODE=security.AuthMode.LOCAL, _VERIFIER=verifier)
 
-    def token(self, role: str, **overrides: object) -> str:
+    def claims(self, granted: tuple[str, ...], **overrides: object) -> dict:
         now = int(time.time())
         claims = {
-            "username": self.identity, "roles": [role], "iss": "segb", "aud": "segb", "iat": now, "exp": now + 600,
-            **overrides,
+            "username": self.identity, "roles": list(granted), "iss": "segb", "aud": "segb", "iat": now,
+            "exp": now + 600, **overrides,
         }
-        return jwt.encode(claims, self.private_key, algorithm="EdDSA", headers={"kid": "lab"})
+        return {key: value for key, value in claims.items() if value is not None}
+
+    def sign(self, claims: dict, key: object = None) -> str:
+        return jwt.encode(claims, key or self.private_key, algorithm="EdDSA", headers={"kid": self.kid})
+
+    def test_a_token_with_a_role_that_does_not_exist_or_no_roles_is_refused(self) -> None:
+        self.assertAllProtectedRoutesRefuse(self.token("superadmin"), 401, "unknown role")
+        self.assertAllProtectedRoutesRefuse(self.token(), 401, "no roles")
+
+    def test_a_token_signed_by_a_key_that_is_not_in_the_keyring_is_refused(self) -> None:
+        token = jwt.encode(self.claims(("admin",)), self.private_key, algorithm="EdDSA", headers={"kid": "unlisted"})
+        self.assertAllProtectedRoutesRefuse(token, 401, "unknown kid")
 
 
 class TestOidcMode(AuthMatrix, unittest.TestCase):
     identity = "sub-narratia"
+    mode_name = "oidc"
+    kid = "k1"
+    required_claims = ("exp", "iss", "aud", "sub")
     issuer = "https://idp.example/realms/egi"
     entitlements = {
         "logger": "urn:segb:role=logger",
@@ -252,12 +326,20 @@ class TestOidcMode(AuthMatrix, unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.private_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        cls.foreign_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    userinfo_entitlements: list[str] = []
 
     def _http(self, url: str, headers=None) -> dict:
         if url.endswith("/.well-known/openid-configuration"):
             return {"issuer": self.issuer, "jwks_uri": f"{self.issuer}/certs", "userinfo_endpoint": f"{self.issuer}/ui"}
+        if url.endswith("/ui"):
+            answer: dict = {"sub": self.identity}
+            if self.userinfo_entitlements:
+                answer["eduperson_entitlement"] = self.userinfo_entitlements
+            return answer
         jwk = jwt.algorithms.RSAAlgorithm.to_jwk(self.private_key.public_key(), as_dict=True)
-        return {"keys": [{**jwk, "kid": "k1", "use": "sig", "alg": "RS256"}]}
+        return {"keys": [{**jwk, "kid": self.kid, "use": "sig", "alg": "RS256"}]}
 
     def activate(self):
         settings = OidcSettings(
@@ -268,20 +350,34 @@ class TestOidcMode(AuthMatrix, unittest.TestCase):
         verifier = OidcVerifier(settings, http_get_json=self._http)
         return mock.patch.multiple(security, AUTH_MODE=security.AuthMode.OIDC, _VERIFIER=verifier)
 
-    def token(self, role: str, **overrides: object) -> str:
+    def claims(self, granted: tuple[str, ...], **overrides: object) -> dict:
         now = int(time.time())
         claims = {
             "iss": self.issuer, "aud": "segb-client", "sub": self.identity, "iat": now, "exp": now + 600,
-            "eduperson_entitlement": [self.entitlements[role]],
-            **overrides,
+            "eduperson_entitlement": [self.entitlements[role] for role in granted], **overrides,
         }
-        return jwt.encode(claims, self.private_key, algorithm="RS256", headers={"kid": "k1"})
+        return {key: value for key, value in claims.items() if value is not None}
+
+    def sign(self, claims: dict, key: object = None) -> str:
+        return jwt.encode(claims, key or self.private_key, algorithm="RS256", headers={"kid": self.kid})
 
     def test_a_valid_token_without_a_mapped_entitlement_is_forbidden_not_unauthorized(self) -> None:
-        token = self.token("none")
+        self.assertAllProtectedRoutesRefuse(self.token("none"), 403, "no mapped role")
+
+    def test_a_valid_token_with_no_entitlements_anywhere_is_forbidden(self) -> None:
+        # Nothing in the token and nothing at UserInfo: the caller is known but has no role.
+        self.assertAllProtectedRoutesRefuse(self.token(eduperson_entitlement=None), 403, "no entitlements")
+
+    def test_entitlements_found_only_at_userinfo_grant_their_roles(self) -> None:
+        self.userinfo_entitlements = [self.entitlements["auditor"]]
+        token = self.token(eduperson_entitlement=None)
         for route in PROTECTED:
             with self.subTest(route=route.key):
-                self.assertAuth(_call(self.client, route, token), 403, route, "no mapped role")
+                response = _call(self.client, route, token)
+                if "auditor" in route.allowed:
+                    self.assertNotIn(response.status_code, (401, 403), route.key)
+                else:
+                    self.assertAuth(response, 403, route, "auditor via userinfo")
 
     def test_the_provider_being_down_with_no_cached_keys_refuses_requests_with_503(self) -> None:
         def unreachable(url: str, headers=None) -> dict:
@@ -290,9 +386,7 @@ class TestOidcMode(AuthMatrix, unittest.TestCase):
         settings = OidcSettings(issuer=self.issuer, audience="segb-client", role_map={"x": ("admin",)})
         verifier = OidcVerifier(settings, http_get_json=unreachable)
         with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.OIDC, _VERIFIER=verifier):
-            for route in PROTECTED:
-                with self.subTest(route=route.key):
-                    self.assertAuth(_call(self.client, route, self.token("admin")), 503, route, "idp down")
+            self.assertAllProtectedRoutesRefuse(self.token("admin"), 503, "idp down")
             for route in MATRIX:
                 if route.allowed is None:
                     self.assertNotIn(_call(self.client, route).status_code, (401, 403, 503), route.url)
@@ -306,6 +400,11 @@ class TestNoneMode(unittest.TestCase):
                 with self.subTest(route=route.key):
                     self.assertNotIn(_call(client, route).status_code, (401, 403), route.url)
 
+    def test_the_auth_mode_endpoint_says_authentication_is_disabled(self) -> None:
+        client, _ = _app()
+        with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.NONE, _VERIFIER=None):
+            self.assertEqual(client.get("/auth/mode").json(), {"auth_mode": "none", "auth_enabled": False})
+
 
 class TestUnconfiguredMode(unittest.TestCase):
     def test_protected_routes_fail_closed_and_public_ones_keep_working(self) -> None:
@@ -318,6 +417,11 @@ class TestUnconfiguredMode(unittest.TestCase):
                         self.assertNotIn(status, (401, 403, 503))
                     else:
                         self.assertEqual(status, 503)
+
+    def test_the_auth_mode_endpoint_never_claims_authentication_is_off(self) -> None:
+        client, _ = _app()
+        with mock.patch.multiple(security, AUTH_MODE=None, _VERIFIER=None):
+            self.assertEqual(client.get("/auth/mode").json(), {"auth_mode": None, "auth_enabled": True})
 
 
 if __name__ == "__main__":

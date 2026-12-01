@@ -32,8 +32,10 @@
   settings.
 - Dependency `pyjwt[crypto]` (adds `cryptography`).
 - Authentication test matrix (`apps/backend/tests/integration/test_auth_matrix.py`): every route against every role in
-  `local`, `oidc`, `none` and unconfigured mode, plus a check that the matrix and `docs/reference/api-and-roles.md`
-  agree (#54). Opt-in tests against a disposable Keycloak (`SEGB_INTEGRATION=1`) cover `AUTH_MODE=oidc` end to end,
+  `local`, `oidc`, `none` and unconfigured mode, including invalid-signature, tampered, unsigned, HMAC, missing-claim and
+  multi-role tokens, plus a check that the matrix and `docs/reference/api-and-roles.md` agree (#54). Startup tests run
+  the real lifespan and check that a missing or inconsistent configuration stops the backend and that `/auth/mode`
+  reports the active mode (#53). Opt-in tests against a disposable Keycloak (`SEGB_INTEGRATION=1`) cover `AUTH_MODE=oidc` end to end,
   including the package's token provider.
 - `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
   `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
