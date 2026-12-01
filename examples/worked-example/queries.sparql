@@ -1,29 +1,29 @@
-# C1. Actividades registradas y quién las hizo / Logged activities and who performed them
+# C1. Logged activities and who performed them
 PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
-SELECT ?actividad ?agente WHERE {
-  ?actividad a segb:LoggedActivity ;
-             segb:wasPerformedBy ?agente .
+SELECT ?activity ?agent WHERE {
+  ?activity a segb:LoggedActivity ;
+            segb:wasPerformedBy ?agent .
 } LIMIT 50
 
-# C2. Causas directas: qué actividad disparó a cuál / Direct causes: which activity triggered which
+# C2. Direct causes: which activity triggered which
 PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
-SELECT ?actividad ?causa WHERE {
-  ?actividad segb:triggeredByActivity ?causa .
+SELECT ?activity ?cause WHERE {
+  ?activity segb:triggeredByActivity ?cause .
 }
 
-# C3. Mensajes con texto y emisor / Messages with text and sender
+# C3. Messages with text and sender
 PREFIX schema: <http://schema.org/>
-SELECT ?msg ?texto ?emisor WHERE {
+SELECT ?msg ?text ?sender WHERE {
   ?msg a schema:Message ;
-       schema:text ?texto ;
-       schema:sender ?emisor .
+       schema:text ?text ;
+       schema:sender ?sender .
 }
 
-# C4. Modelos de IA usados por cada actividad / AI models used by each activity
+# C4. AI models used by each activity
 PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
-SELECT ?actividad ?modelo WHERE {
-  ?actividad segb:usedMLModel ?modelo .
+SELECT ?activity ?model WHERE {
+  ?activity segb:usedMLModel ?model .
 }
 
-# C5. Todo lo que se sabe de decision_demo_1 (fusión de los pasos 3 y 4) / Everything known about decision_demo_1 (merge of steps 3 and 4)
+# C5. Everything known about decision_demo_1 (merge of steps 3 and 4)
 SELECT ?p ?o WHERE { <http://example.org#decision_demo_1> ?p ?o }

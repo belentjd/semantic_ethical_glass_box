@@ -1,8 +1,6 @@
 # Solutions
 
-Versión en español: [`soluciones.md`](soluciones.md). Keep both versions in sync.
-
-Look at each one **only after trying** the exercise in `ejercicios.en.md`.
+Look at each one **only after trying** the exercise in [Exercises](exercises.md).
 
 ## M4. Send the scenario
 
@@ -11,7 +9,8 @@ Look at each one **only after trying** the exercise in `ejercicios.en.md`.
 
 - Each file is validated separately. A node can have its type declared in another file.
 - `/query` queries the facts of the scenario. The audit trail lives in another graph and records each upload.
-- The graph would not gain repeated triples (every node has a URI), but the audit trail would have new entries.
+- The graph would not gain repeated triples: a graph is a set of triples, so an identical triple sent twice is
+  stored once. The audit trail would have new entries.
 - Each step imitates a different moment: the robot records what is happening, and each upload stays in the audit
   trail.
 - The final graph would be the same. Between one upload and the next, the decision would be half described
@@ -42,18 +41,18 @@ The robot: three activities. Messages: two.
 a.
 
 ```sparql
-SELECT ?actividad ?inicio ?fin ?disparador WHERE {
-  ?actividad <http://www.gsi.upm.es/ontologies/segb/ns#wasPerformedBy> <http://example.org#ari_demo> .
-  OPTIONAL { ?actividad <http://www.w3.org/ns/prov#startedAtTime> ?inicio }
-  OPTIONAL { ?actividad <http://www.w3.org/ns/prov#endedAtTime> ?fin }
-  OPTIONAL { ?actividad <http://www.gsi.upm.es/ontologies/segb/ns#triggeredByActivity> ?disparador }
+SELECT ?activity ?start ?end ?trigger WHERE {
+  ?activity <http://www.gsi.upm.es/ontologies/segb/ns#wasPerformedBy> <http://example.org#ari_demo> .
+  OPTIONAL { ?activity <http://www.w3.org/ns/prov#startedAtTime> ?start }
+  OPTIONAL { ?activity <http://www.w3.org/ns/prov#endedAtTime> ?end }
+  OPTIONAL { ?activity <http://www.gsi.upm.es/ontologies/segb/ns#triggeredByActivity> ?trigger }
 }
 ```
 
 b.
 
 ```sparql
-SELECT ?actividad ?modelo WHERE { ?actividad <http://www.gsi.upm.es/ontologies/segb/ns#usedMLModel> ?modelo }
+SELECT ?activity ?model WHERE { ?activity <http://www.gsi.upm.es/ontologies/segb/ns#usedMLModel> ?model }
 ```
 
 In your graph, activities from other data may also come out.
@@ -82,12 +81,12 @@ In your graph, activities from other data may also come out.
 PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
 PREFIX prov: <http://www.w3.org/ns/prov#>
 PREFIX schema: <http://schema.org/>
-SELECT ?msg ?respuesta ?decision ?modelo WHERE {
+SELECT ?msg ?answer ?decision ?model WHERE {
   ?msg a schema:Message ;
        schema:sender <http://example.org#ari_demo> ;
-       prov:wasGeneratedBy ?respuesta .
-  ?respuesta segb:triggeredByActivity ?decision .
-  ?decision segb:usedMLModel ?modelo .
+       prov:wasGeneratedBy ?answer .
+  ?answer segb:triggeredByActivity ?decision .
+  ?decision segb:usedMLModel ?model .
 }
 ```
 
@@ -97,14 +96,14 @@ SELECT ?msg ?respuesta ?decision ?modelo WHERE {
 PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
 PREFIX prov: <http://www.w3.org/ns/prov#>
 PREFIX schema: <http://schema.org/>
-SELECT ?msgRobot ?habla ?decision ?modelo ?escucha ?msgMaria WHERE {
-  ?msgRobot a schema:Message ;
+SELECT ?robotMsg ?speech ?decision ?model ?listening ?mariaMsg WHERE {
+  ?robotMsg a schema:Message ;
             schema:sender <http://example.org#ari_demo> ;
-            prov:wasGeneratedBy ?habla .
-  ?habla segb:triggeredByActivity ?decision .
-  ?decision segb:usedMLModel ?modelo ;
-            segb:triggeredByActivity ?escucha .
-  ?msgMaria prov:wasGeneratedBy ?escucha .
+            prov:wasGeneratedBy ?speech .
+  ?speech segb:triggeredByActivity ?decision .
+  ?decision segb:usedMLModel ?model ;
+            segb:triggeredByActivity ?listening .
+  ?mariaMsg prov:wasGeneratedBy ?listening .
 }
 ```
 

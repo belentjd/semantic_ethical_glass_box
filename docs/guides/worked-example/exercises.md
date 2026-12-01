@@ -5,7 +5,8 @@ Versión en español: [`ejercicios.md`](ejercicios.md). Keep both versions in sy
 Each module has: **what to do**, **what you should get** and **what to explain in your own words**.
 Do the modules in order. Rule: if your output does not match the expected one, write it down. It is useful data, not a mistake of yours.
 
-Start from the folder of this worked example, the one that contains `ejercicios.md` (the commands use paths relative to it).
+Run the commands from `examples/worked-example/` in your copy of the repository (see the [Overview](index.md#requirements)):
+they use paths relative to that folder.
 
 ---
 
@@ -33,21 +34,21 @@ ex:aviso_1 a schema:Message ;
 - **SPARQL** is the language to ask questions to the graph. Words with `?` are blanks that get filled in automatically.
 
 ### Prepare the environment
-1. Start SEGB following steps 1 to 3 of `docs/getting-started/quickstart.md` (create `.env`, start the
+1. Start SEGB following steps 1 to 3 of the [Quickstart](../../getting-started/quickstart.md) (create `.env`, start the
    stack and wait until it is ready). **Do not load the UC-02 demo (steps 4 and 5):** it clears the graph.
 2. Check that it is ready: `curl -s localhost:5000/healthz/ready` must return `"ready":true`.
 3. Go back to the folder of this worked example (`cd examples/worked-example`). The four files are in
-   `ttl/escenario/`, from `01_personas.ttl` to `04_respuesta.ttl`.
+   `ttl/scenario/`, from `01_people.ttl` to `04_response.ttl`.
 
-If SEGB has authentication enabled, see "Authentication and roles" in `README.en.md`.
+If SEGB has authentication enabled, see [Authentication and roles](index.md#authentication-and-roles).
 
 ### How to run a query
-1. Save **a single** query in a file `consulta.rq`. It may have comment lines before it. In SEGB 1.3.1,
-   two or more in a row make `/query` answer 422; this is fixed on `main` (#58).
+1. Save **a single** query in a file `query.rq`. It may have comment lines before it. In SEGB 1.3.1,
+   two or more in a row make `/query` answer 422; later versions accept them (#58).
 2. Send it:
 
 ```bash
-curl -sG localhost:5000/query --data-urlencode query@consulta.rq
+curl -sG localhost:5000/query --data-urlencode query@query.rq
 # With authentication, add: -H "Authorization: Bearer $SEGB_TOKEN"
 ```
 
@@ -64,13 +65,13 @@ Here there is one row and `?n` is 0.
 
 ## M1. Read Turtle
 
-Read `ttl/escenario/01_personas.ttl` and answer without running anything:
+Read `ttl/scenario/01_people.ttl` and answer without running anything:
 
 1. How many distinct subjects are there?
 2. Which types does `ex:maria_demo` have? Why does it have several?
 3. What does `a` mean?
 
-Then read `conceptos.en.md` (section RDF and Turtle) and check each answer.
+Then read [Concepts](concepts.md) (section RDF and Turtle) and check each answer.
 
 **Explain:** what a triple is and where the subject, the predicate and the object are in the line `foaf:name "Maria Demo"@es`.
 
@@ -101,7 +102,7 @@ Now open `ontology/example.ttl`: it contains examples of how these properties ar
 
 ## M3. Model a scenario of your own (without inserting it)
 
-You already have the scenario in `ttl/escenario/`. Now, in a new file `ttl/mi_escenario.ttl` (do not send it yet):
+You already have the scenario in `ttl/scenario/`. Now, in a new file `ttl/my_scenario.ttl` (do not send it yet):
 
 1. Create an agent (`prov:SoftwareAgent`) and a person (`prov:Person`), both invented.
 2. Create a `segb:LoggedActivity` activity with `segb:wasPerformedBy` and `prov:startedAtTime`.
@@ -110,7 +111,7 @@ You already have the scenario in `ttl/escenario/`. Now, in a new file `ttl/mi_es
 Validate the Turtle with the backend, which writes nothing (`POST /ttl/validate`). With the local stack running:
 
 ```bash
-python3 -c 'import json,sys; print(json.dumps({"ttl_content": open(sys.argv[1]).read()}))' ttl/mi_escenario.ttl \
+python3 -c 'import json,sys; print(json.dumps({"ttl_content": open(sys.argv[1]).read()}))' ttl/my_scenario.ttl \
   | curl -s -X POST localhost:5000/ttl/validate -H 'Content-Type: application/json' -d @-
 ```
 
@@ -135,10 +136,10 @@ SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o . FILTER(STRSTARTS(STR(?s), "http://exa
 If it is not 0, the scenario (or other data with that prefix) is already there: ask before sending.
 
 2. **Rehearse.** This validates each file and publishes nothing (with authentication, validation needs an
-   `admin` token; if you only have `logger`, add `--sin-validar` here and in step 4):
+   `admin` token; if you only have `logger`, add `--skip-validation` here and in step 4):
 
 ```bash
-python3 publica_escenario.py
+python3 publish_scenario.py
 ```
 
 3. **Read the result.** An `error` prevents sending. A `warning` warns, but lets you send. Write down the
@@ -146,7 +147,7 @@ python3 publica_escenario.py
 4. **Publish:**
 
 ```bash
-python3 publica_escenario.py --enviar
+python3 publish_scenario.py --send
 ```
 
    Write down the `log_id` of each file: it identifies that upload.
@@ -168,17 +169,17 @@ curl -s "localhost:5000/log?log_id=PUT_A_LOG_ID_HERE"
 
 **Your answer:**
 
-Check `soluciones.en.md` only after trying.
+Check the [Solutions](solutions.md) only after trying.
 
 ---
 
 ## M5. Check the merge by URI
 **Goal:** see that two files that use the same URI describe **the same thing**.
 
-1. Open `03_decision.ttl` and `04_respuesta.ttl`. Write down what each one says **with `ex:decision_demo_1` as subject**.
+1. Open `03_decision.ttl` and `04_response.ttl`. Write down what each one says **with `ex:decision_demo_1` as subject**.
 2. **Predict** how many rows the query will return. Count one per property and value: if a line has
    two values separated by a comma, they are two.
-3. Run (it is query **C5** in `consultas.sparql`):
+3. Run (it is query **C5** in `queries.sparql`):
 
 ```sparql
 SELECT ?p ?o WHERE { <http://example.org#decision_demo_1> ?p ?o }
@@ -194,7 +195,7 @@ SELECT ?p ?o WHERE { <http://example.org#decision_demo_1> ?p ?o }
 
 **Your answer:**
 
-Check `soluciones.en.md` only after trying.
+Check the [Solutions](solutions.md) only after trying.
 
 ---
 
@@ -224,31 +225,30 @@ The validator checks each file separately: a `SEM_SUBJECT_WITHOUT_TYPE` warning 
 **Goal:** ask the graph questions and write your own query.
 
 ### 1. The scenario queries
-Run, one by one, queries **C1 to C4** in `consultas.sparql`. For each one, write in one sentence which
+Run, one by one, queries **C1 to C4** in `queries.sparql`. For each one, write in one sentence which
 question it answers.
 
 ### 2. What did the robot do?
 
 ```sparql
-SELECT ?actividad ?inicio ?fin WHERE {
-  ?actividad <http://www.gsi.upm.es/ontologies/segb/ns#wasPerformedBy> <http://example.org#ari_demo> .
-  OPTIONAL { ?actividad <http://www.w3.org/ns/prov#startedAtTime> ?inicio }
-  OPTIONAL { ?actividad <http://www.w3.org/ns/prov#endedAtTime> ?fin }
+SELECT ?activity ?start ?end WHERE {
+  ?activity <http://www.gsi.upm.es/ontologies/segb/ns#wasPerformedBy> <http://example.org#ari_demo> .
+  OPTIONAL { ?activity <http://www.w3.org/ns/prov#startedAtTime> ?start }
+  OPTIONAL { ?activity <http://www.w3.org/ns/prov#endedAtTime> ?end }
 }
 ```
 
-It reads: "find the activities that `ari_demo` performed and, if they have them, their start and their end"
-(`actividad`, `inicio` and `fin` are Spanish for activity, start and end). Predict how many will come out
+It reads: "find the activities that `ari_demo` performed and, if they have them, their start and their end". Predict how many will come out
 before running it.
 
 ### 3. What was said?
 
 ```sparql
-SELECT ?mensaje ?quien ?texto ?actividad WHERE {
-  ?mensaje <http://schema.org/text> ?texto ;
-           <http://schema.org/sender> ?quien ;
-           <http://www.w3.org/ns/prov#wasGeneratedBy> ?actividad .
-  FILTER(STRSTARTS(STR(?mensaje), "http://example.org#"))
+SELECT ?message ?sender ?text ?activity WHERE {
+  ?message <http://schema.org/text> ?text ;
+           <http://schema.org/sender> ?sender ;
+           <http://www.w3.org/ns/prov#wasGeneratedBy> ?activity .
+  FILTER(STRSTARTS(STR(?message), "http://example.org#"))
 }
 ```
 
@@ -269,7 +269,7 @@ b. Write a query that returns the activities that used a model
 
 **Your answer:**
 
-Check `soluciones.en.md` only after trying.
+Check the [Solutions](solutions.md) only after trying.
 
 ---
 
@@ -281,7 +281,7 @@ Check `soluciones.en.md` only after trying.
 
 ### How to search
 Choose one of the two ways (the basics are at the beginning of the document):
-- **Reading** the files in `ttl/escenario/`. The same node can appear in more than one file.
+- **Reading** the files in `ttl/scenario/`. The same node can appear in more than one file.
 - **Querying** (after M4). Put the full address of what you want to look at between `<...>`:
 
 ```sparql
@@ -312,8 +312,8 @@ Several rows may come out: keep the one that uses `prov:wasGeneratedBy` and then
 
 ### Join the chain
 1. Write the path in one sentence, from ARI's answer to the original message.
-2. Write the audit query yourself with what you have seen in **C2**, **C3** and **C4** of `consultas.sparql`,
-   plus `prov:wasGeneratedBy` from the table. Using the same variable (for example, `?actividad`) in two lines
+2. Write the audit query yourself with what you have seen in **C2**, **C3** and **C4** of `queries.sparql`,
+   plus `prov:wasGeneratedBy` from the table. Using the same variable (for example, `?activity`) in two lines
    joins them. Start by going from the robot's message to the model and then extend it to the person's message.
 3. In your query, how do you state that the message is the robot's? Why with its URI and not with its name?
 
@@ -330,13 +330,13 @@ repository), section "Retreving the global graph" (spelled like that, with the t
 
 **Your answer:**
 
-Check `soluciones.en.md` only after trying.
+Check the [Solutions](solutions.md) only after trying.
 
 ---
 
 ## M9. External sources (reading)
 
-Read, in this order, and write down in `conceptos.en.md` what you do not understand:
+Read, in this order, and note what you do not understand (the [Concepts](concepts.md) page may help):
 
 1. `https://www.gsi.upm.es/ontologies/` (index of GSI ontologies).
 2. `https://www.gsi.upm.es/ontologies/segb/examples/doc/index-en.html` (Widoco documentation of the examples).
@@ -348,8 +348,8 @@ Read, in this order, and write down in `conceptos.en.md` what you do not underst
 
 ## Wrap-up
 
-In your work notebook, add an entry with:
+Write a short summary for yourself:
 
-- which modules you did and what came out (what was verified),
+- which modules you did and what came out (what you verified),
 - which assumptions remain unverified,
-- what you do not understand yet (to ask Álvaro).
+- what you want to ask the maintainers or open as an issue.
