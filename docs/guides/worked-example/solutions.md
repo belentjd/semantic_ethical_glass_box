@@ -47,11 +47,12 @@ the information about what kind of thing caused the activity.
 Any valid scenario works. Check that:
 
 - the answer of `/ttl/validate` has `"valid": true`,
-- the activity has `segb:wasPerformedBy` and `prov:startedAtTime`,
-- the message points to the activity with `prov:wasGeneratedBy`.
+- the activities have `segb:wasPerformedBy` and the first one has `prov:startedAtTime`,
+- the message points to the first activity with `prov:wasGeneratedBy`,
+- the second activity points to the first one with `segb:triggeredByActivity`.
 
 "Who" is the agent or the person, "what" is the activity, "when" is `prov:startedAtTime` and "why" is what triggered
-the activity (`segb:triggeredByActivity`).
+an activity (`segb:triggeredByActivity`): here, the first activity is the cause of the second one.
 
 </details>
 

@@ -107,6 +107,8 @@ You already have the scenario in `ttl/scenario/`. Now, in a new file `ttl/my_sce
 1. Create an agent (`prov:SoftwareAgent`) and a person (`prov:Person`), both invented.
 2. Create a `segb:LoggedActivity` activity with `segb:wasPerformedBy` and `prov:startedAtTime`.
 3. Create a message (`schema:Message`) with `schema:text` and `prov:wasGeneratedBy` pointing to the activity.
+4. Create a second `segb:LoggedActivity`, also performed by your agent, and link it to the first one with
+   `segb:triggeredByActivity`.
 
 Validate the Turtle with the backend, which writes nothing (`POST /ttl/validate`). With the local stack running:
 
