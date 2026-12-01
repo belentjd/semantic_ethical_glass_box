@@ -57,6 +57,12 @@ for secret in "$VIRTUOSO_ADMIN_PASSWORD" "$VIRTUOSO_READER_PASSWORD"; do
     esac
 done
 
+# Virtuoso 7.2.16 refuses a DBA login when the password is longer than 20 characters (21 fails, 20 works), and
+# isql then only reports a failed login. Say so up front instead of waiting out the whole timeout (issue #64).
+# This limit does not apply to the reader password.
+[ "${#VIRTUOSO_ADMIN_PASSWORD}" -le 20 ] ||
+    fail "VIRTUOSO_PASSWORD is ${#VIRTUOSO_ADMIN_PASSWORD} characters long. Virtuoso 7.2.16 refuses a DBA password longer than 20 characters. Use 20 or fewer."
+
 case "$reader" in
     "" | [!A-Za-z_]* | *[!A-Za-z0-9_]*) fail "VIRTUOSO_READER_USER must match [A-Za-z_][A-Za-z0-9_]*." ;;
 esac

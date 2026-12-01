@@ -59,6 +59,9 @@
 
 ### Fixed
 
+- A `VIRTUOSO_PASSWORD` longer than 20 characters no longer ends in a 180 s wait and a misleading "Could not log in"
+  (Virtuoso 7.2.16 refuses such a DBA password). The reader provisioning job now stops at once and says why, and
+  `.env.example`, the quickstart and the centralized deployment guide state the limit (#64).
 - `GET /query` and `POST /query/validate` no longer reject a valid SPARQL query when the `PREFIX`/`BASE` declarations
   and the query form share a line (for example `PREFIX ex: <...> SELECT ...`). The query kind was detected by a pattern
   that consumed the whole line after the directive, including the query keyword, so the request failed with `422`
