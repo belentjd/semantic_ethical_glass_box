@@ -37,6 +37,8 @@ nav:
   - Operations:
       - Centralized Deployment: operations/centralized-deployment.md
       - Authentication and JWT: operations/authentication-and-jwt.md
+  - Architecture:
+      - Identity and Auth Decision: architecture/adr-identity.md
   - Reference:
       - API and Roles: reference/api-and-roles.md
       - Ontology: reference/ontology.md

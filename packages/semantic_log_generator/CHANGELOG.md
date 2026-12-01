@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+- `ClientCredentialsTokenProvider` and `build_token_provider_from_env()` obtain and refresh bearer tokens with the OAuth2
+  Client Credentials grant (`SEGB_OIDC_TOKEN_URL`, `SEGB_OIDC_CLIENT_ID`, `SEGB_OIDC_CLIENT_SECRET`), for SEGB backends
+  running with `AUTH_MODE=oidc`. The client secret is sent only to the token endpoint, over https unless the host is
+  local or `allow_insecure_http=True`.
+- `SEGBPublisher` and `HTTPSharedContextResolver` accept `token_provider=` (not together with `token=`). They retry once
+  with a fresh token when the API answers `401`. If no token can be obtained, the publisher queues the log like any
+  other publish failure, and the resolver falls back to local resolution.
+- `build_http_shared_context_resolver_from_env()` builds the provider from `SEGB_OIDC_*` when set; it takes precedence
+  over `SEGB_API_TOKEN`.
+
 ## [1.0.5] - 2026-03-09
 
 ### Added

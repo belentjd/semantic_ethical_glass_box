@@ -63,9 +63,10 @@ For a first run, set only:
 ```env
 VIRTUOSO_PASSWORD=change-this-password
 VIRTUOSO_READER_PASSWORD=change-this-reader-password
+AUTH_MODE=none
 ```
 
-Leave `SECRET_KEY` empty so authentication stays disabled during the demo.
+`AUTH_MODE=none` disables authentication for the demo. Do not use it on a shared or public deployment.
 
 ### 3. Start the stack
 

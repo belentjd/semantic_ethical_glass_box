@@ -16,7 +16,18 @@ services:
     environment:
       - LOGGING_LEVEL=DEBUG
       - VERSION=${VERSION:-stable}
-      - SECRET_KEY=${SECRET_KEY:-}
+      - AUTH_MODE=${AUTH_MODE:?AUTH_MODE_required}
+      - SEGB_LOCAL_PUBLIC_KEYS=${SEGB_LOCAL_PUBLIC_KEYS:-/keys}
+      - SEGB_TOKEN_ISSUER=${SEGB_TOKEN_ISSUER:-}
+      - SEGB_TOKEN_AUDIENCE=${SEGB_TOKEN_AUDIENCE:-}
+      - OIDC_ISSUER=${OIDC_ISSUER:-}
+      - OIDC_AUDIENCE=${OIDC_AUDIENCE:-}
+      - OIDC_ROLE_MAP=${OIDC_ROLE_MAP:-}
+      - OIDC_ENTITLEMENTS_CLAIM=${OIDC_ENTITLEMENTS_CLAIM:-}
+      - OIDC_LEEWAY_SECONDS=${OIDC_LEEWAY_SECONDS:-}
+      - OIDC_JWKS_TTL_SECONDS=${OIDC_JWKS_TTL_SECONDS:-}
+      - OIDC_USERINFO_FALLBACK=${OIDC_USERINFO_FALLBACK:-}
+      - OIDC_ALLOW_INSECURE_ISSUER=${OIDC_ALLOW_INSECURE_ISSUER:-}
       - VIRTUOSO_ENDPOINT=${VIRTUOSO_ENDPOINT:-http://segb-virtuoso:8890/sparql-auth}
       - VIRTUOSO_GRAPH_URI=${VIRTUOSO_GRAPH_URI:-http://segb/events}
       - VIRTUOSO_AUDIT_GRAPH_URI=${VIRTUOSO_AUDIT_GRAPH_URI:-http://segb/audit}
@@ -28,6 +39,7 @@ services:
     volumes:
       - ./logs:/logs
       - audit_dumps:/data/audit-dumps
+      - ${SEGB_PUBLIC_KEYS_DIR:-./keys}:/keys:ro
     restart: always
 
   # Provision using isql from the pinned Virtuoso image; failure prevents backend startup.

@@ -2,6 +2,7 @@
 
 from importlib.metadata import PackageNotFoundError, version
 
+from .auth import ClientCredentialsTokenProvider, TokenAcquisitionError, build_token_provider_from_env
 from .logger import SemanticSEGBLogger
 from .publisher import SEGBPublisher
 from .shared_context import HTTPSharedContextResolver, build_http_shared_context_resolver_from_env
@@ -24,6 +25,7 @@ except PackageNotFoundError:
 __all__ = [
     "__version__",
     "ActivityKind",
+    "ClientCredentialsTokenProvider",
     "EmotionCategory",
     "EmotionScore",
     "ModelUsage",
@@ -34,5 +36,7 @@ __all__ = [
     "SharedEventPolicy",
     "SharedEventResolver",
     "SharedEventRequest",
+    "TokenAcquisitionError",
+    "build_token_provider_from_env",
     "build_http_shared_context_resolver_from_env",
 ]

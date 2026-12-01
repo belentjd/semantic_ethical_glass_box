@@ -74,6 +74,8 @@ VIRTUOSO_READER_PASSWORD=change-this-reader-password
 
 Important details:
 
+- `VIRTUOSO_PASSWORD` must have 20 characters or fewer, because Virtuoso 7.2.16 refuses a longer DBA password. The
+  reader password has no such limit,
 - this value initializes the Virtuoso DBA password only when the `virtuoso_data` volume is created for the first time,
 - if the volume already exists, changing `VIRTUOSO_PASSWORD` later does not change the stored database password,
 - if you really need a fresh password, you must recreate the volume with a destructive reset.
@@ -95,14 +97,17 @@ docker compose -f docker-compose.yaml exec segb-virtuoso sh
 Use `docker-compose.dev.yml` instead for the development deployment. Keep the reader credentials inside the backend;
 native SQL does not enforce the reader's graph isolation, even on the internal network.
 
-Optional secure mode:
+Authentication mode (required):
 
 ```env
-SECRET_KEY=replace-with-a-long-random-secret
+AUTH_MODE=local
+SEGB_PUBLIC_KEYS_DIR=./keys
 ```
 
-If you set `SECRET_KEY`, SEGB enables JWT authentication and enforces roles. If you leave it empty, local auth is
-disabled.
+With `AUTH_MODE=local`, SEGB requires JWTs signed with your private key and enforces roles. Put only the public keys
+(`<kid>.pub`) in `SEGB_PUBLIC_KEYS_DIR`; Compose mounts it read-only at `/keys`. Use `AUTH_MODE=oidc` to trust an
+external identity provider instead. `AUTH_MODE=none` disables authentication and is for open demos only. The backend
+refuses to start when `AUTH_MODE` is unset. Details: [Authentication and JWT](authentication-and-jwt.md).
 
 ## Step 3: Start The Stack
 
@@ -316,7 +321,7 @@ Expected outputs:
 
 - `{"live": true}`
 - `{"ready": true, "virtuoso": true}`
-- `{"auth_enabled": false}` or `{"auth_enabled": true}`
+- `{"auth_mode": "local", "auth_enabled": true}` (or `"none"` and `false` when authentication is disabled)
 
 ## Step 5: Load Data If You Want A Useful First Inspection
 

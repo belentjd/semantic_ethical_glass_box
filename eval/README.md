@@ -32,8 +32,8 @@ four questions:
 - **Clients:** four identical PAL Robotics **TIAGo Head** robots; each runs the Log
   Generator Module as a dedicated ROS 2 node.
 - **Network:** Wi-Fi.
-- **Auth:** disabled for the evaluation (`SECRET_KEY` unset), so every endpoint is
-  reachable without tokens.
+- **Auth:** disabled for the evaluation (at the time, `SECRET_KEY` unset; with the current
+  version set `AUTH_MODE=none`), so every endpoint is reachable without tokens.
 
 This is the *default* deployment shipped with SEGB; we evaluate it as-is and
 discuss its scaling levers in the limitations.

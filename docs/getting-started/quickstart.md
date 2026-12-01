@@ -63,10 +63,14 @@ VIRTUOSO_PASSWORD=change-this-password
 VIRTUOSO_READER_PASSWORD=change-this-reader-password
 ```
 
+`VIRTUOSO_PASSWORD` must have 20 characters or fewer: Virtuoso 7.2.16 refuses to log in a DBA with a longer password,
+and the stack then stops at the reader provisioning step. `VIRTUOSO_READER_PASSWORD` has no such limit.
+
 This value is only read when the `virtuoso_data` Docker volume is created for the first time. Changing it later
 does not update the password of an existing database.
 
-To keep this first run simple, leave `SECRET_KEY` empty so that authentication remains disabled.
+To keep this first run simple, also set `AUTH_MODE=none` in `.env` so that authentication is disabled. The backend
+refuses to start when `AUTH_MODE` is not set.
 
 ## Step 2 — Start the Stack
 

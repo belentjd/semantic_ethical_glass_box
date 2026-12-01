@@ -134,6 +134,7 @@ export type ReadyResponse = {
 }
 
 export type AuthModeResponse = {
+  auth_mode?: 'none' | 'local' | 'oidc' | null
   auth_enabled: boolean
 }
 

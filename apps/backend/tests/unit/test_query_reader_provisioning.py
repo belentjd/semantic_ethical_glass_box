@@ -58,7 +58,14 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                 "ISQL_TEST_STORE_LOG": str(store_log),
                 "VIRTUOSO_READER_POLICY_FILE": str(Path(directory) / manifest_name),
             }
-            result = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=10)
+            result = subprocess.run(
+                ["sh", str(SCRIPT)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                stdin=subprocess.DEVNULL,  # never inherit the caller's stdin: the fake isql would read it
+            )
             self.store_call = store_log.read_text(encoding="utf-8") if store_log.exists() else ""
             return result
 
@@ -120,9 +127,36 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                         **os.environ, "VIRTUOSO_ADMIN_PASSWORD": "admin-pw", "VIRTUOSO_READER_PASSWORD": password,
                         "PATH": f"{directory}:{os.environ.get('PATH', '')}",
                     }
-                    result = subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=10)
+                    result = subprocess.run(
+                        ["sh", str(SCRIPT)],
+                        env=env,
+                        capture_output=True,
+                        text=True,
+                        timeout=10,
+                        stdin=subprocess.DEVNULL,  # never inherit the caller's stdin: the fake isql would read it
+                    )
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("line breaks", result.stderr)
+
+    def test_an_admin_password_over_20_characters_is_refused_at_once_with_the_reason(self) -> None:
+        # Virtuoso 7.2.16 rejects such a DBA login, and isql only reports a failed login (issue #64).
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            env = {
+                **os.environ, "VIRTUOSO_READER_PASSWORD": "r" * 24, "VIRTUOSO_PROVISION_WAIT_SECONDS": "0",
+                "PATH": f"{directory}:{os.environ.get('PATH', '')}",
+            }
+            run = lambda password: subprocess.run(  # noqa: E731
+                ["sh", str(SCRIPT)], env={**env, "VIRTUOSO_ADMIN_PASSWORD": password},
+                capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL,
+            )
+            too_long = run("a" * 21)
+            self.assertNotEqual(too_long.returncode, 0)
+            self.assertIn("20 characters", too_long.stderr)
+            self.assertNotIn("a" * 21, too_long.stderr)
+            # 20 characters passes the check (no isql here, so it only gets as far as the login).
+            at_limit = run("a" * 20)
+            self.assertNotIn("20 characters", at_limit.stderr)
+            self.assertIn("Could not log in", at_limit.stderr)
 
     def test_dollar_signs_in_passwords_never_reach_isql_as_macros(self) -> None:
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
@@ -142,7 +176,14 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                 "VIRTUOSO_ADMIN_PASSWORD": "admin-pw", "VIRTUOSO_READER_PASSWORD": "a$HHMMSS$$b$",
                 "ISQL_TEST_STDIN": str(stdin_log), "VIRTUOSO_READER_POLICY_FILE": str(Path(directory) / "none"),
             }
-            subprocess.run(["sh", str(SCRIPT)], env=env, capture_output=True, text=True, timeout=10)
+            subprocess.run(
+                ["sh", str(SCRIPT)],
+                env=env,
+                capture_output=True,
+                text=True,
+                timeout=10,
+                stdin=subprocess.DEVNULL,  # never inherit the caller's stdin: the fake isql would read it
+            )
             statement = stdin_log.read_text(encoding="utf-8")
         call = [line for line in statement.splitlines() if line.startswith("DB.DBA.SEGB_PROVISION_QUERY_READER (")][0]
         self.assertNotIn("$", call)
