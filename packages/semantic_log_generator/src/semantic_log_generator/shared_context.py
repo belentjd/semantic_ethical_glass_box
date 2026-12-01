@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 import os
 from datetime import datetime
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 import requests
 from requests import RequestException
 
+from .auth import TokenAcquisitionError, build_token_provider_from_env
 from .types import SharedEventRequest
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,7 @@ class HTTPSharedContextResolver:
         *,
         base_url: str,
         token: str | None = None,
+        token_provider: Callable[[], str] | None = None,
         timeout_seconds: float = 5.0,
         verify_tls: bool = True,
         raise_on_error: bool = False,
@@ -49,8 +51,11 @@ class HTTPSharedContextResolver:
     ) -> None:
         if not base_url or not isinstance(base_url, str):
             raise ValueError("Parameter 'base_url' must be a non-empty string.")
+        if token and token_provider is not None:
+            raise ValueError("Pass either 'token' or 'token_provider', not both.")
         self.base_url = base_url.rstrip("/")
         self.token = token
+        self.token_provider = token_provider
         self.timeout_seconds = timeout_seconds
         self.verify_tls = verify_tls
         self.raise_on_error = raise_on_error
@@ -67,11 +72,20 @@ class HTTPSharedContextResolver:
     def _as_iso_datetime(value: datetime) -> str:
         return value.isoformat()
 
-    def __call__(self, request: SharedEventRequest) -> str | None:
+    def _post(self, url: str, payload: dict[str, Any]) -> requests.Response:
         headers = {"Content-Type": "application/json"}
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
+        token = self.token_provider() if self.token_provider is not None else self.token
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
+        return self.session.post(
+            url,
+            json=payload,
+            headers=headers,
+            timeout=self.timeout_seconds,
+            verify=self.verify_tls,
+        )
 
+    def __call__(self, request: SharedEventRequest) -> str | None:
         payload = {
             "event_kind": request.event_kind,
             "observed_at": self._as_iso_datetime(request.observed_at),
@@ -82,20 +96,19 @@ class HTTPSharedContextResolver:
 
         url = f"{self.base_url}{self.endpoint_path}"
         try:
-            response = self.session.post(
-                url,
-                json=payload,
-                headers=headers,
-                timeout=self.timeout_seconds,
-                verify=self.verify_tls,
-            )
+            response = self._post(url, payload)
+            invalidate = getattr(self.token_provider, "invalidate", None)
+            if response.status_code == 401 and callable(invalidate):
+                # The token may have been revoked or rotated before its expiry. Try once with a fresh one.
+                invalidate()
+                response = self._post(url, payload)
             response.raise_for_status()
             body = response.json()
             shared_context_uri = body.get("shared_context_uri")
             if not shared_context_uri:
                 raise ValueError("Response does not include 'shared_context_uri'.")
             return str(shared_context_uri)
-        except (RequestException, ValueError):
+        except (RequestException, ValueError, TokenAcquisitionError):
             if self.raise_on_error:
                 raise
             logger.warning("Shared-context API resolve failed for url=%s. Falling back to local resolver.", url)
@@ -120,6 +133,10 @@ def build_http_shared_context_resolver_from_env(
         return None
 
     token = source_env.get("SEGB_API_TOKEN")
+    token_provider = build_token_provider_from_env(env=source_env)
+    if token_provider is not None and token:
+        logger.warning("Both SEGB_OIDC_* and SEGB_API_TOKEN are set. Using the OIDC client credentials.")
+        token = None
 
     timeout_raw = source_env.get("SEGB_SHARED_CONTEXT_TIMEOUT_SECONDS")
     timeout_seconds = 5.0
@@ -152,6 +169,7 @@ def build_http_shared_context_resolver_from_env(
     return HTTPSharedContextResolver(
         base_url=base_url,
         token=token,
+        token_provider=token_provider,
         timeout_seconds=timeout_seconds,
         verify_tls=verify_tls_value,
         raise_on_error=raise_on_error_value,
