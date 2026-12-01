@@ -9,6 +9,9 @@ tutorial/interactive_segb_graph.html
 k8s/
 playground/
 /logs/
+# Signing keys for AUTH_MODE=local. Only the .pub files belong in a keyring, never the .key files.
+*.key
+/keys/*.key
 local_scripts/
 new_version_publisher.sh
 *.log

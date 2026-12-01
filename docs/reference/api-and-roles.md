@@ -9,8 +9,12 @@ This is the compact reference for the backend routes and the UI access model.
 SEGB behaves differently depending on `AUTH_MODE`, which is required.
 
 - `none`: auth is disabled and the backend grants all roles locally (open demos only),
-- `local`: the backend expects a valid HS256 JWT signed with `SECRET_KEY` and enforces roles,
-- `oidc`: reserved for external identity providers, not available yet.
+- `local`: the backend expects a valid JWT signed with a private key whose public key is in its keyring, and enforces
+  roles,
+- `oidc`: the backend expects an access token from an external OIDC provider (for example EGI Check-in) and maps the
+  provider's entitlements to roles.
+
+See [Authentication and JWT](../operations/authentication-and-jwt.md) for the configuration of each mode.
 
 ## Backend Endpoints
 

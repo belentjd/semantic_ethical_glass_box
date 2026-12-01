@@ -99,11 +99,13 @@ Authentication mode (required):
 
 ```env
 AUTH_MODE=local
-SECRET_KEY=replace-with-a-long-random-secret
+SEGB_PUBLIC_KEYS_DIR=./keys
 ```
 
-With `AUTH_MODE=local`, SEGB requires JWTs and enforces roles. `AUTH_MODE=none` disables authentication and is for open
-demos only. The backend refuses to start when `AUTH_MODE` is unset.
+With `AUTH_MODE=local`, SEGB requires JWTs signed with your private key and enforces roles. Put only the public keys
+(`<kid>.pub`) in `SEGB_PUBLIC_KEYS_DIR`; Compose mounts it read-only at `/keys`. Use `AUTH_MODE=oidc` to trust an
+external identity provider instead. `AUTH_MODE=none` disables authentication and is for open demos only. The backend
+refuses to start when `AUTH_MODE` is unset. Details: [Authentication and JWT](authentication-and-jwt.md).
 
 ## Step 3: Start The Stack
 

@@ -46,9 +46,23 @@ Verified on 2026-12-01 against `https://aai.egi.eu/auth/realms/egi/.well-known/o
 `client_credentials` is supported, `jwks_uri` and `introspection_endpoint` are published, PKCE `S256` is
 supported, and the `eduperson_entitlement` scope exists. The discovery document does not state the access
 token format. Client code in the EGI ecosystem (fedcloudclient) decodes access tokens as JWTs, so JWKS
-validation is the primary path. **Open check before release:** confirm with a real token from
-`aai-demo.egi.eu` that the access token is a JWT. If it is opaque, `oidc` mode must use RFC 7662 introspection
-instead of local validation.
+validation is the primary path.
+
+Checked on 2026-12-01 with a real access token from `aai-demo.egi.eu` (issued to the `token-portal` client):
+
+- the access token **is a JWT**, signed `RS256` with the key published at `jwks_uri` (`kid` matches), so JWKS
+  validation works and introspection is not needed;
+- the token has **no `aud` claim** (`azp` is `token-portal`);
+- the token has **no `eduperson_entitlement` claim**, although the scope was requested, so the UserInfo fallback is
+  required in practice, not optional;
+- with `aud` ignored in a throwaway probe, signature, `iss`, `exp` and the UserInfo `sub` check all passed against
+  the real provider. For a demo user who belongs to no group, UserInfo returned no entitlements claim at all (neither
+  `eduperson_entitlement` nor `entitlements`), so SEGB granted no role. **Still to verify:** the entitlement-to-role
+  mapping with a user that belongs to a `vo.chcloud.eu` group.
+
+The missing `aud` means a token is only accepted by SEGB if the identity provider adds SEGB's client id to `aud`
+(an audience mapper on SEGB's client scope). Without it every token is refused, which is the intended behavior of
+`NODE-AAI-01`, but it must be arranged with the provider before an integrated deployment can work.
 
 ### 3. `local` mode (standalone)
 
@@ -59,7 +73,8 @@ instead of local validation.
 - The backend holds only public keys (`SEGB_LOCAL_PUBLIC_KEYS`, a directory or a JWKS file) and picks one by
   the token's `kid`. Several keys can be active at once.
 - `iss` and `aud` are issued and required.
-- HS256 and `SECRET_KEY` are removed. `CHANGELOG.md` carries migration notes.
+- HS256 and `SECRET_KEY` are removed, and the backend refuses to start while `SECRET_KEY` is set. `CHANGELOG.md`
+  carries migration notes.
 
 Consequences:
 
@@ -114,8 +129,9 @@ For the ECHOES onboarding package (`NODE-AAI-01`, `NODE-AAI-02`):
 
 - policy enforcement point: the FastAPI dependency `validate_token` plus `require_roles`, applied per route;
 - issuer, audience and leeway configuration, and the entitlement-to-role mapping;
-- fail-closed statement: missing, invalid or unverifiable tokens return 401, an unreachable key source with an
-  empty cache returns 401 (or 503 for configuration errors), insufficient role returns 403;
+- fail-closed statement: missing, invalid or untrusted tokens return 401, insufficient role returns 403, and an
+  identity provider that cannot be reached with no usable cached keys returns 503 (the request is refused, never
+  allowed);
 - positive and negative token validation tests (see Testing).
 
 ## Implementation map

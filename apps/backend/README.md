@@ -48,9 +48,11 @@ the legacy `POST /log` route. See [Turtle insertion limits](../../docs/reference
 Security behavior:
 
 - `AUTH_MODE` is required (`none`, `local` or `oidc`). The backend refuses to start without it.
-- `AUTH_MODE=none`: local no-auth mode, every request has every role. `SECRET_KEY` must be empty.
-- `AUTH_MODE=local`: `SECRET_KEY` is required, JWT is required and roles are enforced.
-- `AUTH_MODE=oidc` is reserved and refused for now.
+- `AUTH_MODE=none`: local no-auth mode, every request has every role (open demos only).
+- `AUTH_MODE=local`: tokens signed offline with a private key; the backend holds public keys only
+  (`SEGB_LOCAL_PUBLIC_KEYS`). Roles are enforced.
+- `AUTH_MODE=oidc`: access tokens from an external OIDC provider (`OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_ROLE_MAP`).
+- `SECRET_KEY` is no longer used. The backend refuses to start if it is set.
 
 Optional API metadata file overrides:
 
@@ -63,26 +65,31 @@ Optional API metadata file overrides:
 - Swagger UI: `http://localhost:5000/docs`
 - OpenAPI JSON: `http://localhost:5000/openapi.json`
 
-## JWT (when `SECRET_KEY` is set)
+## JWT (`AUTH_MODE=local`)
 
-SEGB expects an HS256 JWT with (at minimum):
+In `local` mode SEGB expects a JWT signed with a private key whose public half is in the keyring, with (at minimum):
 
 - `username` (string)
 - `roles` (list of strings)
+- `iss` and `aud` (default `segb`)
 - `exp` (unix timestamp, seconds)
 
-Recommended (secure CLI, 1 hour):
+and a `kid` header that names the key. Create a key pair once, then sign tokens (1 hour):
 
 ```bash
+PYTHONPATH=apps/backend/src ./.venv/bin/python -m tools.generate_jwt keygen --kid 2026-lab --out-dir ~/segb-keys
+
 PYTHONPATH=apps/backend/src ./.venv/bin/python -m tools.generate_jwt \
+  --private-key-file ~/segb-keys/2026-lab.key --kid 2026-lab \
   --username demo_admin \
   --role admin \
   --expires-in 3600 \
   --json
 ```
 
-By default the script reads `SECRET_KEY` from environment or asks for it with hidden prompt (no secret in command history).
-Paste the token in the UI `/session` page or pass it as a bearer token to API calls.
+Copy only `2026-lab.pub` to the directory in `SEGB_LOCAL_PUBLIC_KEYS`; the private key stays off the server.
+Paste the token in the UI `/session` page or pass it as a bearer token to API calls. Full guide:
+[Authentication and JWT](../../docs/operations/authentication-and-jwt.md).
 
 ## Run
 

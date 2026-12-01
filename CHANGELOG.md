@@ -6,12 +6,34 @@
 
 - **Breaking:** `AUTH_MODE` (`none`, `local` or `oidc`) is now required. An empty or unset `SECRET_KEY` no longer turns
   authentication off by itself, so a missing variable can no longer open the API by accident (#53). To keep the previous
-  behavior set `AUTH_MODE=none` (and leave `SECRET_KEY` empty) for demos, or `AUTH_MODE=local` with your `SECRET_KEY`.
-  The backend refuses to start when `AUTH_MODE` is unset or invalid, when `local` has no `SECRET_KEY`, or when `none`
-  is combined with a `SECRET_KEY`. `oidc` is reserved and refused until it is implemented (#56).
+  no-auth behavior for demos set `AUTH_MODE=none`. The backend refuses to start when `AUTH_MODE` is unset or invalid, or
+  when its mode lacks the settings it needs.
 - Both compose files pass `AUTH_MODE` and fail early when it is missing.
 - `GET /auth/mode` now also returns `auth_mode`; `auth_enabled` is unchanged.
 - An unconfigured auth mode fails closed with `503` instead of granting access.
+- **Breaking:** `AUTH_MODE=local` no longer uses HS256 and `SECRET_KEY`. Tokens are signed offline with a private key
+  (EdDSA by default, or RSA) and the backend holds only public keys, one `<kid>.pub` per key in the directory set in
+  `SEGB_LOCAL_PUBLIC_KEYS`. A leaked server configuration can no longer mint tokens, and a leaked private key is
+  contained to its `kid`: delete that `.pub` and restart, and tokens signed with other keys keep working. `iss` and `aud`
+  are now issued and required (`SEGB_TOKEN_ISSUER` and `SEGB_TOKEN_AUDIENCE`, default `segb`). The backend refuses to
+  start while `SECRET_KEY` is set. To migrate, see "Upgrading From HS256 Tokens" in
+  `docs/operations/authentication-and-jwt.md`.
+- `tools.generate_jwt` signs with `--private-key-file` and `--kid`, and a new `keygen` command creates key pairs
+  (private key written with mode `0600`, never overwritten). `--secret-env`, `--secret-file` and `--allow-weak-secret`
+  are removed.
+
+### Added
+
+- `AUTH_MODE=oidc` accepts access tokens from an external OIDC provider such as EGI Check-in. It discovers and caches
+  the provider's keys (refreshed on an unknown `kid`, rate limited), verifies signature, `iss`, `aud` and lifetime,
+  accepts asymmetric algorithms only, and maps `eduperson_entitlement` values to `logger`, `auditor` and `admin` through
+  `OIDC_ROLE_MAP`, with a UserInfo fallback. It fails closed when the provider cannot be reached (#56).
+- Both compose files mount `SEGB_PUBLIC_KEYS_DIR` (default `./keys`) at `/keys` and pass the `SEGB_*` and `OIDC_*`
+  settings.
+- Dependency `pyjwt[crypto]` (adds `cryptography`).
+- `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
+  `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
+  on `401`. A static `SEGB_API_TOKEN` keeps working (#57).
 
 ### Security
 
