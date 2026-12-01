@@ -62,7 +62,9 @@ It starts one disposable container of `quay.io/keycloak/keycloak:26.4`, pinned b
 UserInfo, an unmapped entitlement, and a token without `aud` as EGI Check-in issues them today. Tokens are fetched
 by the package's own `ClientCredentialsTokenProvider`. The suite also changes the provider while it runs, through the
 Keycloak admin API, to check how fast a change reaches SEGB: a disabled client, a changed entitlement and a rotated
-signing key (the bounds are listed in `docs/architecture/adr-identity.md`, section 5). The container has a random admin password, a loopback-only
+signing key (the bounds are listed in `docs/architecture/adr-identity.md`, section 5). The same realm, trimmed to three clients, is the optional `keycloak` Compose profile; a test keeps the committed file
+(`apps/backend/keycloak/segb-dev-realm.json`) in sync and checks that the service refuses to start without its secrets.
+The container has a random admin password, a loopback-only
 port and is removed afterwards. With `SEGB_INTEGRATION=1` and no Docker the suite fails; it is never silently skipped.
 
 ## Query account isolation

@@ -97,6 +97,37 @@ services:
     networks:
       - internal_network
 
+  # Optional identity provider to try AUTH_MODE=oidc locally. It is off unless the `keycloak` profile is requested:
+  #   docker compose -f docker-compose.dev.yml --profile keycloak up -d segb-keycloak
+  # See docs/operations/authentication-and-jwt.md ("Trying oidc mode locally"). Development only: start-dev, http, and a
+  # throwaway realm. The fixed hostname makes the issuer the same inside the network (http://segb-keycloak:8080) and
+  # for a client on the host that reaches it through localhost:8081.
+  segb-keycloak:
+    profiles: ["keycloak"]
+    image: quay.io/keycloak/keycloak:26.4@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007
+    # Refuse to start without the two secrets. Without this, an unset SEGB_DEV_CLIENT_SECRET would leave the clients with
+    # the placeholder text from the committed realm file as their secret, and that text is public.
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        for name in SEGB_DEV_CLIENT_SECRET KC_BOOTSTRAP_ADMIN_PASSWORD; do
+          [ -n "$${!name}" ] || { echo "$$name is required: see docs/operations/authentication-and-jwt.md" >&2; exit 1; }
+        done
+        exec /opt/keycloak/bin/kc.sh "$$@"
+      - keycloak
+    command: ["start-dev", "--import-realm", "--hostname=http://segb-keycloak:8080"]
+    environment:
+      - KC_BOOTSTRAP_ADMIN_USERNAME=admin
+      - KC_BOOTSTRAP_ADMIN_PASSWORD=${KEYCLOAK_ADMIN_PASSWORD:-}
+      - SEGB_DEV_CLIENT_SECRET
+    volumes:
+      - ./apps/backend/keycloak/segb-dev-realm.json:/opt/keycloak/data/import/segb-dev-realm.json:ro
+    ports:
+      - "127.0.0.1:8081:8080"
+    networks:
+      - internal_network
+
   # Frontend with Vite HMR
   segb-ui:
     image: node:20-alpine

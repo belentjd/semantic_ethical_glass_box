@@ -175,8 +175,8 @@ because it has no federated authentication (`SEC-04`). Remaining limits: no per-
 short TTLs and `kid` rotation) and, in the UI, the token lives in `sessionStorage` and is exposed to XSS.
 
 Operators who need real users, short-lived tokens or per-user revocation without EGI can run `AUTH_MODE=oidc` against a
-Keycloak they operate themselves. The realm in `apps/backend/tests/integration/keycloak_harness.py` is a working
-reference configuration. This needs no extra SEGB code.
+Keycloak they operate themselves. The optional `keycloak` profile of `docker-compose.dev.yml` shows a working setup for
+development (a throwaway realm generated from the one the integration tests use). This needs no extra SEGB code.
 
 ### 4.4 `none` mode
 

@@ -31,6 +31,9 @@
 - Both compose files mount `SEGB_PUBLIC_KEYS_DIR` (default `./keys`) at `/keys` and pass the `SEGB_*` and `OIDC_*`
   settings.
 - Dependency `pyjwt[crypto]` (adds `cryptography`).
+- Optional `keycloak` profile in `docker-compose.dev.yml`: a throwaway Keycloak with a dev realm to try `AUTH_MODE=oidc` locally,
+  bound to `127.0.0.1:8081` and refusing to start without `SEGB_DEV_CLIENT_SECRET` and `KEYCLOAK_ADMIN_PASSWORD`. Not part of the
+  default stack. See `docs/operations/authentication-and-jwt.md`.
 - Authentication test matrix (`apps/backend/tests/integration/test_auth_matrix.py`): every route against every role in
   `local`, `oidc`, `none` and unconfigured mode, including invalid-signature, tampered, unsigned, HMAC, missing-claim and
   multi-role tokens, plus a check that the matrix and `docs/reference/api-and-roles.md` agree (#54). Startup tests run

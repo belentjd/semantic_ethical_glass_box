@@ -142,6 +142,22 @@ def realm_document(secret: str) -> dict:
     }
 
 
+DEV_REALM = "segb-dev"
+DEV_CLIENTS = ("segb", "narratia-backend", "auditor-svc", "admin-svc")
+DEV_SECRET_PLACEHOLDER = "${SEGB_DEV_CLIENT_SECRET}"  # Keycloak fills it from the environment when it imports the realm
+
+
+def dev_realm_document() -> dict:
+    """The realm of the optional `keycloak` Compose profile: the clients a person needs to try `AUTH_MODE=oidc`.
+
+    It is generated from the test realm so the two cannot drift, and it carries a placeholder instead of a secret.
+    """
+    document = realm_document(DEV_SECRET_PLACEHOLDER)
+    document["realm"] = DEV_REALM
+    document["clients"] = [client for client in document["clients"] if client["clientId"] in DEV_CLIENTS]
+    return document
+
+
 class KeycloakTestInstance:
     """A disposable Keycloak, usable as a context manager."""
 

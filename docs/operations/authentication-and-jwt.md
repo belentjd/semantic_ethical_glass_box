@@ -186,6 +186,49 @@ the token endpoint, so keep it in a secret store and out of the repository. See 
 The client's tokens must carry SEGB's client id in `aud` and the entitlements that your `OIDC_ROLE_MAP` maps to the
 `logger` role; arrange both with the provider.
 
+## Trying `oidc` Mode Locally
+
+`docker-compose.dev.yml` has an optional `keycloak` profile with a throwaway Keycloak and a realm (`segb-dev`) that
+imitates the EGI Check-in setup. It is for development only: `start-dev`, plain http, a realm defined in
+`apps/backend/keycloak/segb-dev-realm.json`. It is not started unless you ask for the profile, and it listens on
+`127.0.0.1:8081` only.
+
+| Client | Roles SEGB gives it | Use it to |
+|---|---|---|
+| `narratia-backend` | `logger` | publish logs, like the Narratia backend would |
+| `auditor-svc` | `auditor` | read reports, graph and queries |
+| `admin-svc` | `admin` | operate and review |
+
+All three share one secret that you choose, and none is stored in the repository. The service refuses to start without it:
+
+```bash
+export SEGB_DEV_CLIENT_SECRET="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
+export KEYCLOAK_ADMIN_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(8))')"
+docker compose -f docker-compose.dev.yml --profile keycloak up -d
+```
+
+Point the backend at it in `.env`. The issuer is the name Keycloak uses inside the Compose network, and it is also what
+tokens carry in `iss`, even when you fetch them from the host:
+
+```env
+AUTH_MODE=oidc
+OIDC_ISSUER=http://segb-keycloak:8080/realms/segb-dev
+OIDC_AUDIENCE=segb
+OIDC_ALLOW_INSECURE_ISSUER=true
+OIDC_ROLE_MAP={"urn:mace:egi.eu:group:vo.chcloud.eu:segb:role=logger#aai.egi.eu": "logger", "urn:mace:egi.eu:group:vo.chcloud.eu:segb:role=auditor#aai.egi.eu": "auditor", "urn:mace:egi.eu:group:vo.chcloud.eu:segb:role=admin#aai.egi.eu": "admin"}
+```
+
+Get a token from the host and call the API (the token endpoint is on `localhost:8081`):
+
+```bash
+TOKEN=$(curl -s -u "narratia-backend:$SEGB_DEV_CLIENT_SECRET" -d grant_type=client_credentials \
+  http://localhost:8081/realms/segb-dev/protocol/openid-connect/token | python3 -c 'import sys,json; print(json.load(sys.stdin)["access_token"])')
+curl -s -H "Authorization: Bearer $TOKEN" http://localhost:5000/healthz/live
+```
+
+For `semantic_log_generator`, set `SEGB_OIDC_TOKEN_URL=http://localhost:8081/realms/segb-dev/protocol/openid-connect/token`,
+`SEGB_OIDC_CLIENT_ID=narratia-backend` and `SEGB_OIDC_CLIENT_SECRET` to the same secret.
+
 ## Use A Token In The API
 
 Pass it as a bearer token:

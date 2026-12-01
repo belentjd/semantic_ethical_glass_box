@@ -10,11 +10,13 @@ from __future__ import annotations
 import json
 import time
 import unittest
+from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
 import jwt
 import requests
+import yaml
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -27,6 +29,7 @@ from semantic_log_generator import ClientCredentialsTokenProvider, SEGBPublisher
 from test_api_endpoints_e2e import FakeVirtuosoStore
 
 TTL = "@prefix ex: <https://example.org/> .\nex:a a ex:B .\n"
+DEV_REALM_FILE = Path(__file__).resolve().parents[2] / "keycloak" / "segb-dev-realm.json"
 ROLE_MAP = {kc.LOGGER: "logger", kc.AUDITOR: "auditor", kc.ADMIN: "admin"}
 
 
@@ -333,6 +336,35 @@ class TestRealmDocument(unittest.TestCase):
             and not any(m["protocolMapper"] == "oidc-audience-mapper" for m in client["protocolMappers"])
         ]
         self.assertEqual(without, ["no-audience-svc"])
+
+    def test_the_committed_dev_realm_matches_what_the_harness_generates(self) -> None:
+        committed = json.loads(DEV_REALM_FILE.read_text(encoding="utf-8"))
+
+        self.assertEqual(committed, kc.dev_realm_document(), "regenerate apps/backend/keycloak/segb-dev-realm.json")
+
+    def test_the_dev_realm_holds_a_placeholder_never_a_secret(self) -> None:
+        realm = json.loads(DEV_REALM_FILE.read_text(encoding="utf-8"))
+        secrets = {client["secret"] for client in realm["clients"] if "secret" in client}
+
+        self.assertEqual(secrets, {"${SEGB_DEV_CLIENT_SECRET}"})
+
+    def test_the_compose_profile_uses_the_same_image_as_the_tests(self) -> None:
+        compose = (DEV_REALM_FILE.parents[3] / "docker-compose.dev.yml").read_text(encoding="utf-8")
+
+        self.assertIn(kc.KEYCLOAK_IMAGE, compose)
+
+    def test_the_compose_profile_is_optional_local_only_and_refuses_to_start_without_its_secrets(self) -> None:
+        compose = yaml.safe_load((DEV_REALM_FILE.parents[3] / "docker-compose.dev.yml").read_text(encoding="utf-8"))
+        service = compose["services"]["segb-keycloak"]
+        script = " ".join(service["entrypoint"])
+
+        self.assertEqual(service["profiles"], ["keycloak"])  # never part of the default stack
+        self.assertTrue(all(port.startswith("127.0.0.1:") for port in service["ports"]), "must listen on loopback only")
+        # Without this, an unset secret leaves the realm's public placeholder text as the clients' secret.
+        for name in ("SEGB_DEV_CLIENT_SECRET", "KC_BOOTSTRAP_ADMIN_PASSWORD"):
+            self.assertIn(name, script)
+        self.assertIn("exit 1", script)
+        self.assertNotIn("SEGB_DEV_CLIENT_SECRET=", " ".join(service["environment"]), "no default for the secret")
 
     def test_the_image_is_pinned_by_digest(self) -> None:
         self.assertRegex(kc.KEYCLOAK_IMAGE, r"@sha256:[0-9a-f]{64}$")
