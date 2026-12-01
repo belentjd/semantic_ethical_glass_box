@@ -1,10 +1,12 @@
 # ADR: Identity, authorization and token lifecycle
 
-Status: **proposed. It needs maintainer approval** (decision record for issue #55; implemented by #53, #56 and #57, verified by #54).
+Status: **accepted with external dependencies** (decision record for issue #55; implemented by #53, #56 and #57, verified by #54).
+On 2026-12-01 the maintainer decided D1, D2, D4, D7, D8 and D9. D3, D5, D6, D10 and D11 wait for access to the ECHOES
+identity provider. Section 9 has the status of each decision.
 
-The code described here already exists in the branch that introduces this record, so it was written before the
-approval that #56 and #57 ask for. If the maintainers decide differently, the implementation changes, not the other way
-round. Section 9 lists what only the maintainers can decide.
+The code described here was written before the approval that #56 and #57 ask for. The decisions taken on 2026-12-01
+confirm it as it stands. If a decision that is still open goes the other way, the implementation changes, not the other
+way round.
 
 ## Summary
 
@@ -241,7 +243,7 @@ token value changes (`SEGB_API_TOKEN`, `--token`).
 
 **This is a hard cut.** HS256 tokens stop working at the upgrade. There is no period in which both are accepted. A
 compatibility window would mean keeping the shared secret on the server, which is the weakness being removed, so it is
-not provided. Whether to provide one is an open decision (section 9).
+not provided. The maintainer decided on 2026-12-01 not to provide one (D2).
 
 **Rollout order.**
 
@@ -265,21 +267,28 @@ apart. Audit entries written in `oidc` mode keep their `sub` identity after a ro
 - They carry no `aud`, and no entitlement claim for a user without groups.
 - SEGB is self-hosted and must keep working with no external provider.
 
-**Open decisions for the maintainers:**
+**Decisions:**
 
-| # | Decision | Options | Recommendation |
-|---|---|---|---|
-| D1 | Identity source for integrated deployments | A, B or C of section 3 | A |
-| D2 | Compatibility window for HS256 tokens | Hard cut, or one release accepting both | Hard cut |
-| D3 | Access token lifetime | Whatever EGI uses, or a shorter one agreed with ECHOES | As short as the provider allows; 1 hour at most for services |
-| D4 | Maximum lifetime of a `local` token | 30 days (today), or lower | 7 days or less |
-| D5 | Audience mapper for SEGB's client at EGI Check-in | Request it, or accept refusing every token | Request it. Owner: Narratia/ECHOES |
-| D6 | Group names for the roles and who creates them | For example `urn:mace:egi.eu:group:vo.chcloud.eu:segb:role=<role>#aai.egi.eu` | As shown. Owner: VO manager |
-| D7 | Client registration | One client per Narratia deployment, or per instance | Per deployment |
-| D8 | Immediate revocation | Token introspection on each request, or none | None. Accept the token-lifetime bound |
-| D9 | Browser sign-in | Authorization Code + PKCE through the provider, or keep pasting tokens | PKCE, as a separate change |
-| D10 | Whether service clients must request `openid` for UserInfo | Check on the real provider | Not verified there. The Keycloak test requests it |
-| D11 | L2 conformance declaration for SEGB | Declare it with the evidence in section 11 | Declare it once D5 and D6 are done |
+| # | Decision | Options | Recommendation | Status |
+|---|---|---|---|---|
+| D1 | Identity source for integrated deployments | A, B or C of section 3 | A | **Decided 2026-12-01: A** |
+| D2 | Compatibility window for HS256 tokens | Hard cut, or one release accepting both | Hard cut | **Decided 2026-12-01: hard cut** |
+| D3 | Access token lifetime | Whatever EGI uses, or a shorter one agreed with ECHOES | As short as the provider allows; 1 hour at most for services | Open: needs ECHOES |
+| D4 | Maximum lifetime of a `local` token | 30 days (today), or lower | Keep 30 days, one `kid` per group of robots (see the note below) | **Decided 2026-12-01: keep 30 days** |
+| D5 | Audience mapper for SEGB's client at EGI Check-in | Request it, or accept refusing every token | Request it. Owner: Narratia/ECHOES | Open: needs the EGI admins |
+| D6 | Group names for the roles and who creates them | For example `urn:mace:egi.eu:group:vo.chcloud.eu:segb:role=<role>#aai.egi.eu` | As shown. Owner: VO manager | Open: needs ECHOES |
+| D7 | Client registration | One client per Narratia deployment, or per instance | Per deployment | **Decided 2026-12-01: per deployment.** Registering the client needs access |
+| D8 | Immediate revocation | Token introspection on each request, or none | None. Accept the token-lifetime bound | **Decided 2026-12-01: none.** Revisit if D3 turns out long |
+| D9 | Browser sign-in | Authorization Code + PKCE through the provider, or keep pasting tokens | PKCE, as a separate change | **Decided 2026-12-01: PKCE, later, as a separate change** |
+| D10 | Whether service clients must request `openid` for UserInfo | Check on the real provider | Not verified there. The Keycloak test requests it | Open: needs a service client at the real provider |
+| D11 | L2 conformance declaration for SEGB | Declare it with the evidence in section 11 | Declare it once D5 and D6 are done | Open: after D5 and D6 |
+
+**Why D4 stays at 30 days.** In `local` mode a robot holds a fixed token, and the private key has to stay off the robot and the server, because
+whoever holds it can create an `admin` token. So a short cap means a person issues a new token each time the old one expires.
+In `oidc` mode services renew their own tokens (Client Credentials), with no person involved. A long cap is less risky when each
+group of robots has its own `kid`, because removing that `kid` revokes all of its tokens at once. A possible later feature is a key
+that is only allowed to sign one role, so a robot could renew its own `logger` tokens without being able to mint an `admin` one.
+The decision is to keep the cap, to give each group of robots its own `kid`, and to keep the 1 hour default for people.
 
 ## 10. Testable acceptance criteria and implementation order
 
@@ -300,9 +309,9 @@ Order of work, each step depending on the previous:
 
 1. #53 explicit modes. Done.
 2. #54 route and role matrix. Done.
-3. This record approved (D1 to D4, D7 to D9). **Pending.**
-4. #56 verification per mode and role mapping. Implemented ahead of step 3.
-5. #57 service tokens. Implemented. Browser sign-in pending (D9).
+3. Decisions that only concern SEGB: D1, D2, D4, D7, D8 and D9 taken on 2026-12-01. D3, D5, D6, D10 and D11 wait for ECHOES.
+4. #56 verification per mode and role mapping. Implemented before step 3, which confirms it.
+5. #57 service tokens. Implemented. Browser sign-in is a separate later change (D9).
 6. Provider side: audience mapper, groups, client registration (D5 to D7). Outside this repository.
 7. Conformance evidence (D11).
 
@@ -323,6 +332,6 @@ For the ECHOES onboarding package (`NODE-AAI-01`, `NODE-AAI-02`):
 |---|---|---|
 | #53 | `AUTH_MODE`, fail-fast startup, `/auth/mode`, `.env.example`, compose files | Done |
 | #54 | HTTP-level role matrix per mode and the negative token tests | Done |
-| #55 | This record | Proposed |
-| #56 | Per-mode validation, `core/oidc.py`, entitlement mapping, `local` keyring, `generate_jwt.py` changes | Implemented, pending approval |
+| #55 | This record | Accepted with external dependencies |
+| #56 | Per-mode validation, `core/oidc.py`, entitlement mapping, `local` keyring, `generate_jwt.py` changes | Implemented. D2 settled: hard cut |
 | #57 | Client Credentials in `semantic_log_generator`; UI sign-in | Services done, UI pending |

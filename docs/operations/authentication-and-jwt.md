@@ -61,7 +61,9 @@ Restart the backend after changing the keyring. Keys are read at startup.
 
 ### Several Keys
 
-Use one key per purpose, for example one for robots, one for demos, one for admins. If a private key leaks, delete
+Use one key per purpose, for example one for robots, one for demos, one for admins. Give each group of robots its own key: a
+robot holds a fixed token and cannot renew it (the private key must stay off it), and a token can last up to 30 days, so
+if one leaks, removing its key revokes all the tokens of that group at once. If a private key leaks, delete
 its `.pub` file and restart the backend: only tokens signed with that `kid` stop working, and the others stay valid.
 
 To rotate without downtime, create a new key, add its `.pub`, issue new tokens with it, and remove the old `.pub`
