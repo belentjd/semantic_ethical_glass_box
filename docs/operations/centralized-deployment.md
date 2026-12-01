@@ -74,6 +74,8 @@ VIRTUOSO_READER_PASSWORD=change-this-reader-password
 
 Important details:
 
+- `VIRTUOSO_PASSWORD` must have 20 characters or fewer, because Virtuoso 7.2.16 refuses a longer DBA password. The
+  reader password has no such limit,
 - this value initializes the Virtuoso DBA password only when the `virtuoso_data` volume is created for the first time,
 - if the volume already exists, changing `VIRTUOSO_PASSWORD` later does not change the stored database password,
 - if you really need a fresh password, you must recreate the volume with a destructive reset.

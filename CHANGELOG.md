@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+
+- A `VIRTUOSO_PASSWORD` longer than 20 characters no longer ends in a 180 s wait and a misleading "Could not log in"
+  (Virtuoso 7.2.16 refuses such a DBA password). The reader provisioning job now stops at once and says why, and
+  `.env.example`, the quickstart and the centralized deployment guide state the limit (#64).
+
 ### Security
 
 - The root `uv.lock` now locks `dnspython` 2.9.2 instead of 2.9.1

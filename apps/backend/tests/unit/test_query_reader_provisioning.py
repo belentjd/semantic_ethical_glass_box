@@ -124,6 +124,26 @@ class TestProvisioningIsqlFailures(unittest.TestCase):
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn("line breaks", result.stderr)
 
+    def test_an_admin_password_over_20_characters_is_refused_at_once_with_the_reason(self) -> None:
+        # Virtuoso 7.2.16 rejects such a DBA login, and isql only reports a failed login (issue #64).
+        with tempfile.TemporaryDirectory(dir=ROOT) as directory:
+            env = {
+                **os.environ, "VIRTUOSO_READER_PASSWORD": "r" * 24, "VIRTUOSO_PROVISION_WAIT_SECONDS": "0",
+                "PATH": f"{directory}:{os.environ.get('PATH', '')}",
+            }
+            run = lambda password: subprocess.run(  # noqa: E731
+                ["sh", str(SCRIPT)], env={**env, "VIRTUOSO_ADMIN_PASSWORD": password},
+                capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL,
+            )
+            too_long = run("a" * 21)
+            self.assertNotEqual(too_long.returncode, 0)
+            self.assertIn("20 characters", too_long.stderr)
+            self.assertNotIn("a" * 21, too_long.stderr)
+            # 20 characters passes the check (no isql here, so it only gets as far as the login).
+            at_limit = run("a" * 20)
+            self.assertNotIn("20 characters", at_limit.stderr)
+            self.assertIn("Could not log in", at_limit.stderr)
+
     def test_dollar_signs_in_passwords_never_reach_isql_as_macros(self) -> None:
         with tempfile.TemporaryDirectory(dir=ROOT) as directory:
             isql = Path(directory) / "isql"
