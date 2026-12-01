@@ -88,7 +88,8 @@ because it has no federated authentication (`SEC-04`). Remaining limits: no per-
 short TTLs and `kid` rotation) and, in the UI, the token lives in `sessionStorage` and is exposed to XSS.
 
 Operators who need real users, short-lived tokens with refresh, or per-user revocation without EGI run
-`AUTH_MODE=oidc` against a bundled Keycloak (compose profile, same realm as the integration tests). This needs
+`AUTH_MODE=oidc` against a Keycloak they run themselves (the realm in `apps/backend/tests/integration/keycloak_harness.py` is a
+working reference configuration). This needs
 no extra SEGB code.
 
 ### 4. `none` mode
@@ -117,8 +118,11 @@ examples. It is never the default.
 
 ## Testing
 
-- Keycloak in a container with a realm that mimics the EGI entitlements, run under `SEGB_INTEGRATION=1` and as an
-  optional dev compose profile. Token validation is never mocked.
+- Keycloak in a container with a realm that mimics the EGI entitlements, run under `SEGB_INTEGRATION=1`
+  (`apps/backend/tests/integration/test_oidc_keycloak_real.py`). Token validation is never mocked.
+- An HTTP-level matrix of every route against every role, run for `local`, `oidc`, `none` and an unconfigured mode
+  (`test_auth_matrix.py`). It fails when a route is added without a role decision or when the matrix and
+  `docs/reference/api-and-roles.md` disagree.
 - Negative cases: bad `iss`, bad `aud`, bad signature, expired token, unknown `kid`, identity provider down with an
   empty cache. All must be rejected.
 - Real EGI Check-in is a documented manual check against `aai-demo.egi.eu`.

@@ -31,6 +31,10 @@
 - Both compose files mount `SEGB_PUBLIC_KEYS_DIR` (default `./keys`) at `/keys` and pass the `SEGB_*` and `OIDC_*`
   settings.
 - Dependency `pyjwt[crypto]` (adds `cryptography`).
+- Authentication test matrix (`apps/backend/tests/integration/test_auth_matrix.py`): every route against every role in
+  `local`, `oidc`, `none` and unconfigured mode, plus a check that the matrix and `docs/reference/api-and-roles.md`
+  agree (#54). Opt-in tests against a disposable Keycloak (`SEGB_INTEGRATION=1`) cover `AUTH_MODE=oidc` end to end,
+  including the package's token provider.
 - `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
   `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
   on `401`. A static `SEGB_API_TOKEN` keeps working (#57).

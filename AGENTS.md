@@ -46,8 +46,8 @@ PYTHONPATH=packages/semantic_log_generator/src:apps/backend/src \
 cd apps/frontend/segb-ui && npm run test:run             # frontend; also `npm run type-check`, `npm run build`
 ```
 
-Backend integration tests that need a real Virtuoso are skipped unless `SEGB_INTEGRATION=1` (needs a working `docker`
-CLI; pulls a digest-pinned Virtuoso image). Never replace database privilege tests with mocks. Details in `tests/README.md`.
+Backend integration tests that need a real Virtuoso or Keycloak (`test_oidc_keycloak_real.py`) are skipped unless `SEGB_INTEGRATION=1` (needs a working `docker`
+CLI; pulls digest-pinned images). `test_auth_matrix.py` runs offline and must be updated when a route or its roles change. Never replace database privilege tests with mocks. Details in `tests/README.md`.
 
 ### Docs
 

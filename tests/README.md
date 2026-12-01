@@ -36,6 +36,28 @@ SEGB_INTEGRATION=1 PYTHONPATH=apps/backend/src:packages/semantic_log_generator/s
 
 Requires a working `docker` CLI. The image `openlink/virtuoso-opensource-7:7.2.16@sha256:e7a5cd1915569d70d8363503dc62f6bf818b485f1501b230c7608cde8528c72d` is pulled on first use.
 
+## Authentication tests
+
+`apps/backend/tests/integration/test_auth_matrix.py` runs offline. It calls every route through the real router with the
+real token verification of each auth mode (`local`, `oidc` against a simulated provider with real signatures, `none` and
+an unconfigured mode) and checks status codes per role. It also fails if a route is missing from the matrix or if the
+matrix disagrees with `docs/reference/api-and-roles.md`.
+
+`test_oidc_keycloak_real.py` runs `AUTH_MODE=oidc` against a real Keycloak and is opt-in like the Virtuoso suites:
+
+```bash
+SEGB_INTEGRATION=1 PYTHONPATH=apps/backend/src:packages/semantic_log_generator/src:apps/backend/tests/integration \
+  python -m unittest apps/backend/tests/integration/test_oidc_keycloak_real.py
+```
+
+It starts one disposable container of `quay.io/keycloak/keycloak:26.4`, pinned by digest and pulled on first use
+(about 450 MB), with a realm that imports service clients modelling each case: entitlements in the token, only at
+UserInfo, an unmapped entitlement, and a token without `aud` as EGI Check-in issues them today. Tokens are fetched
+by the package's own `ClientCredentialsTokenProvider`. The container has a random admin password, a loopback-only
+port and is removed afterwards. With `SEGB_INTEGRATION=1` and no Docker the suite fails; it is never silently skipped.
+
+## Query account isolation
+
 To verify query account isolation specifically, using the installed virtual environment:
 
 ```bash
