@@ -6,8 +6,8 @@ rest of the code stays generic.
 """
 
 # --- Backend ----------------------------------------------------------------
-# Auth is DISABLED in this deployment (SECRET_KEY unset), so no tokens are
-# needed and every role is granted locally.
+# Auth is DISABLED in this deployment (AUTH_MODE=none; before AUTH_MODE existed,
+# SECRET_KEY unset), so no tokens are needed and every role is granted locally.
 BASE_URL = "http://192.168.1.180:5000"   # real backend
 PROXY_LISTEN = ("0.0.0.0", 8080)       # capture_proxy listen address
 DEFAULT_USER = "bench_robot"
