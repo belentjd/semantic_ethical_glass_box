@@ -22,17 +22,21 @@ The pages of this example are [Exercises](exercises.md), [Solutions](solutions.m
 
 ## Requirements
 
-- Local stack running ([Quickstart](../../getting-started/quickstart.md)). Check:
-  ```bash
-  curl -s localhost:5000/healthz/ready
-  ```
-  It must return `true` in `ready`.
+- Local stack running ([Quickstart](../../getting-started/quickstart.md)). Check it with this command, which must
+  return `true` in `ready`:
+
+```bash
+curl -s localhost:5000/healthz/ready
+```
+
 - A copy of the repository. The data, the queries and the script are in
   [`examples/worked-example/`](https://github.com/gsi-upm/semantic_ethical_glass_box/blob/main/examples/worked-example/README.md); run the commands of this example from that folder:
-  ```bash
-  git clone https://github.com/gsi-upm/semantic_ethical_glass_box.git
-  cd semantic_ethical_glass_box/examples/worked-example
-  ```
+
+```bash
+git clone https://github.com/gsi-upm/semantic_ethical_glass_box.git
+cd semantic_ethical_glass_box/examples/worked-example
+```
+
 - `python3` (the standard library is enough: `publish_scenario.py` installs nothing).
 
 ## Authentication and roles

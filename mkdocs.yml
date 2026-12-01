@@ -13,6 +13,7 @@ extra_css:
 
 markdown_extensions:
   - admonition
+  - md_in_html
   - toc:
       permalink: true
 

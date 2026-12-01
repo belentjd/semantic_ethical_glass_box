@@ -32,6 +32,7 @@ ex:notice_1 a schema:Message ;
 - **SPARQL** is the language to ask questions to the graph. Words with `?` are blanks that get filled in automatically.
 
 ### Prepare the environment
+
 1. Start SEGB following steps 1 to 3 of the [Quickstart](../../getting-started/quickstart.md) (create `.env`, start the
    stack and wait until it is ready). **Do not load the UC-02 demo (steps 4 and 5):** it clears the graph.
 2. Check that it is ready: `curl -s localhost:5000/healthz/ready` must return `"ready":true`.
@@ -41,6 +42,7 @@ ex:notice_1 a schema:Message ;
 If SEGB has authentication enabled, see [Authentication and roles](index.md#authentication-and-roles).
 
 ### How to run a query
+
 1. Save **a single** query in a file `query.rq`. It may have comment lines before it. In SEGB 1.3.1,
    two or more in a row make `/query` answer 422; later versions accept them (#58).
 2. Send it:
@@ -125,7 +127,7 @@ M1 to M3.
 
 > **Warning:** step 4 is done **only once**. Do not use `POST /ttl/delete_all`: it clears the whole graph.
 
-1. **Look at the graph before.** Count the scenario triples and write the number down:
+**Step 1. Look at the graph before.** Count the scenario triples and write the number down:
 
 ```sparql
 SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o . FILTER(STRSTARTS(STR(?s), "http://example.org#")) }
@@ -133,24 +135,27 @@ SELECT (COUNT(*) AS ?n) WHERE { ?s ?p ?o . FILTER(STRSTARTS(STR(?s), "http://exa
 
 If it is not 0, the scenario (or other data with that prefix) is already there: ask before sending.
 
-2. **Rehearse.** This validates each file and publishes nothing (with authentication, validation needs an
-   `admin` token; if you only have `logger`, add `--skip-validation` here and in step 4):
+**Step 2. Rehearse.** This validates each file and publishes nothing (with authentication, validation needs an
+`admin` token; if you only have `logger`, add `--skip-validation` here and in step 4):
 
 ```bash
 python3 publish_scenario.py
 ```
 
-3. **Read the result.** An `error` prevents sending. A `warning` warns, but lets you send. Write down the
-   triples, errors and warnings of each file.
-4. **Publish:**
+**Step 3. Read the result.** An `error` prevents sending. A `warning` warns, but lets you send. Write down the
+triples, errors and warnings of each file.
+
+**Step 4. Publish:**
 
 ```bash
 python3 publish_scenario.py --send
 ```
 
-   Write down the `log_id` of each file: it identifies that upload.
-5. **Check the change.** Repeat the query from step 1.
-6. **Look at the audit trail**, the record of who changed the graph (role `auditor` or `admin`):
+Write down the `log_id` of each file: it identifies that upload.
+
+**Step 5. Check the change.** Repeat the query from step 1.
+
+**Step 6. Look at the audit trail**, the record of who changed the graph (role `auditor` or `admin`):
 
 ```bash
 curl -s localhost:5000/history
@@ -159,6 +164,7 @@ curl -s "localhost:5000/log?log_id=PUT_A_LOG_ID_HERE"
 ```
 
 **Questions**
+
 - Why can a file be valid and have a warning?
 - How does the audit trail (`/history`) differ from the data you query with `/query`?
 - **Without running it:** if you sent it twice, what would change in the graph and what in the audit trail?
@@ -174,18 +180,21 @@ Check the [Solutions](solutions.md) only after trying.
 ## M5. Check the merge by URI
 **Goal:** see that two files that use the same URI describe **the same thing**.
 
-1. Open `03_decision.ttl` and `04_response.ttl`. Write down what each one says **with `ex:decision_demo_1` as subject**.
-2. **Predict** how many rows the query will return. Count one per property and value: if a line has
-   two values separated by a comma, they are two.
-3. Run (it is query **C5** in `queries.sparql`):
+**Step 1.** Open `03_decision.ttl` and `04_response.ttl`. Write down what each one says **with `ex:decision_demo_1` as subject**.
+
+**Step 2. Predict** how many rows the query will return. Count one per property and value: if a line has
+two values separated by a comma, they are two.
+
+**Step 3.** Run (it is query **C5** in `queries.sparql`):
 
 ```sparql
 SELECT ?p ?o WHERE { <http://example.org#decision_demo_1> ?p ?o }
 ```
 
-4. Mark each row with the file it comes from (03 or 04).
+**Step 4.** Mark each row with the file it comes from (03 or 04).
 
 **Questions**
+
 - Does it match your prediction? If there are extra rows, where could they come from?
 - What would you know about the decision if only 03 had been sent?
 - What would happen if in 04 `ex:` stood for another address?
@@ -260,6 +269,7 @@ b. Write a query that returns the activities that used a model
    (`<http://www.gsi.upm.es/ontologies/segb/ns#usedMLModel>`) and which one they used.
 
 **Questions**
+
 - The query of "What did the robot do?" identifies the robot with `<http://example.org#ari_demo>`. Why not with its name?
 - What is `OPTIONAL` for?
 - What is the `FILTER` in the query of "What was said?" for?
@@ -279,6 +289,7 @@ Check the [Solutions](solutions.md) only after trying.
 
 ### How to search
 Choose one of the two ways (the basics are at the beginning of the document):
+
 - **Reading** the files in `ttl/scenario/`. The same node can appear in more than one file.
 - **Querying** (after M4). Put the full address of what you want to look at between `<...>`:
 
@@ -309,6 +320,7 @@ SELECT ?s ?p WHERE { ?s ?p <ADDRESS_OF_YOUR_ANSWER_4> }
 Several rows may come out: keep the one that uses `prov:wasGeneratedBy` and then query who sent it.
 
 ### Join the chain
+
 1. Write the path in one sentence, from ARI's answer to the original message.
 2. Write the audit query yourself with what you have seen in **C2**, **C3** and **C4** of `queries.sparql`,
    plus `prov:wasGeneratedBy` from the table. Using the same variable (for example, `?activity`) in two lines
@@ -316,6 +328,7 @@ Several rows may come out: keep the one that uses `prov:wasGeneratedBy` and then
 3. In your query, how do you state that the message is the robot's? Why with its URI and not with its name?
 
 ### Think like an auditor
+
 - If the joined query returns no rows, how do you find out which link is missing?
 - The graph does not say whether the message is ethical: it says **where it came from**. Does it say **why** ARI answered that way? Separate what is recorded from what you are assuming.
 - What else would have to be recorded to audit that answer?

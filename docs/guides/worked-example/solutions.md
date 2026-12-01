@@ -4,7 +4,7 @@ Look at each one **only after trying** the exercise in [Exercises](exercises.md)
 
 ## M1. Read Turtle
 
-<details>
+<details markdown="1">
 <summary>See the solution of M1</summary>
 
 1. Two distinct subjects: `ex:maria_demo` and `ex:ari_demo`.
@@ -19,7 +19,7 @@ In `foaf:name "Maria Demo"@es`, the subject is `ex:maria_demo` (the one that ope
 
 ## M2. Read the ontology
 
-<details>
+<details markdown="1">
 <summary>See the solution of M2</summary>
 
 `:LoggedActivity` is a subclass of `prov:Activity`.
@@ -41,7 +41,7 @@ the information about what kind of thing caused the activity.
 
 ## M3. Model a scenario of your own
 
-<details>
+<details markdown="1">
 <summary>See the solution of M3</summary>
 
 Any valid scenario works. Check that:
@@ -57,7 +57,7 @@ the activity (`segb:triggeredByActivity`).
 
 ## M4. Send the scenario
 
-<details>
+<details markdown="1">
 <summary>See the solution of M4</summary>
 
 - Each file is validated separately. A node can have its type declared in another file.
@@ -73,7 +73,7 @@ the activity (`segb:triggeredByActivity`).
 
 ## M5. Check the merge by URI
 
-<details>
+<details markdown="1">
 <summary>See the solution of M5</summary>
 
 - 8 rows come out: 6 from 03 (two types, who performed it, what triggered it, model and start) and 2 from 04 (end
@@ -86,7 +86,7 @@ the activity (`segb:triggeredByActivity`).
 
 ## M7. Queries
 
-<details>
+<details markdown="1">
 <summary>See the solution of M7</summary>
 
 The robot: three activities. Messages: two.
@@ -119,7 +119,7 @@ In your graph, activities from other data may also come out.
 
 ## M8. Audit an answer
 
-<details>
+<details markdown="1">
 <summary>See the solution of M8</summary>
 
 1. `ex:speech_demo_1`, a speech action (04).
