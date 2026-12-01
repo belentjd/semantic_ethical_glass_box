@@ -74,7 +74,7 @@ Key behaviour:
 
 ## Auth
 
-`SECRET_KEY` empty or unset: auth disabled, every request has all roles (local demos only). Set: HS256 JWT required, roles `logger`, `auditor`, `admin` enforced per route. Generate tokens with `apps/backend/src/tools/generate_jwt.py`; see `docs/operations/authentication-and-jwt.md`.
+`AUTH_MODE` is required (`none`, `local`, `oidc`); the backend refuses to start without it. `none`: auth disabled, every request has all roles (local demos only, `SECRET_KEY` must be empty). `local`: HS256 JWT signed with `SECRET_KEY` required, roles `logger`, `auditor`, `admin` enforced per route. `oidc` is reserved. See `docs/architecture/adr-identity.md`. Generate tokens with `apps/backend/src/tools/generate_jwt.py`; see `docs/operations/authentication-and-jwt.md`.
 
 Never commit `.env`, `*.env` (gitignored), `SECRET_KEY` or real tokens, and never print them in output.
 

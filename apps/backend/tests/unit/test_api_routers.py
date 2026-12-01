@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from api.request_context import RequestActor
 from api.routers import graph_ops, health_auth, shared_context_ops, system_ops
 from api.schemas import TTLContent
+from core import security
 from core.security import User
 from services.system_log_service import InvalidLogLevelError
 from utils.shared_context import SharedContextResolveRequest
@@ -161,14 +162,17 @@ class TestApiRouters(unittest.TestCase):
 
         self.assertEqual(result, {"ready": False, "virtuoso": False})
 
-    def test_auth_mode_reports_if_secret_key_is_configured(self) -> None:
-        with patch("api.routers.health_auth.SECRET_KEY", "x" * 32):
-            enabled = health_auth.auth_mode()
-        with patch("api.routers.health_auth.SECRET_KEY", None):
+    def test_auth_mode_reports_the_active_mode(self) -> None:
+        with patch("api.routers.health_auth.security.AUTH_MODE", security.AuthMode.LOCAL):
+            local = health_auth.auth_mode()
+        with patch("api.routers.health_auth.security.AUTH_MODE", security.AuthMode.NONE):
             disabled = health_auth.auth_mode()
+        with patch("api.routers.health_auth.security.AUTH_MODE", None):
+            unconfigured = health_auth.auth_mode()
 
-        self.assertEqual(enabled, {"auth_enabled": True})
-        self.assertEqual(disabled, {"auth_enabled": False})
+        self.assertEqual(local, {"auth_mode": "local", "auth_enabled": True})
+        self.assertEqual(disabled, {"auth_mode": "none", "auth_enabled": False})
+        self.assertEqual(unconfigured, {"auth_mode": None, "auth_enabled": True})
 
 
 if __name__ == "__main__":

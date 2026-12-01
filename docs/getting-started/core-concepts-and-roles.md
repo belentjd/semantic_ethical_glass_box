@@ -40,8 +40,9 @@ corresponding to the same event, a "shared context" node is created in the graph
 
 ## Authentication And Roles
 
-SEGB has two practical modes. If `SECRET_KEY` is empty or unset, authentication is disabled and local learning is
-easiest. If `SECRET_KEY` is set, the backend expects an HS256 JWT and enforces roles.
+SEGB has two practical modes, chosen with the required `AUTH_MODE` setting. With `AUTH_MODE=none`, authentication is
+disabled and local learning is easiest. With `AUTH_MODE=local` and a `SECRET_KEY`, the backend expects an HS256 JWT and
+enforces roles.
 
 | Role | Typical use |
 |---|---|

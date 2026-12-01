@@ -3,9 +3,22 @@
 SEGB has two practical modes. For a first contact, keep authentication off. Protected mode matters when you want
 realistic access control between log publishers, readers, and operators.
 
+## Choosing The Mode
+
+`AUTH_MODE` is required. The backend refuses to start if it is unset or unknown.
+
+| `AUTH_MODE` | Behavior |
+|---|---|
+| `none` | Authentication disabled, every request has every role. Open demos only. |
+| `local` | A signed JWT is required and roles are enforced. Needs `SECRET_KEY`. |
+| `oidc` | Reserved for external identity providers. Not available yet; the backend refuses to start with it. |
+
+`AUTH_MODE=none` together with a non-empty `SECRET_KEY` is refused, so a configured secret is never ignored in
+silence. See the [identity decision record](../architecture/adr-identity.md) for where the modes are heading.
+
 ## Learning Mode
 
-If `SECRET_KEY` is empty or unset, authentication is disabled. This is the best choice for local demos and early
+With `AUTH_MODE=none` authentication is disabled. This is the best choice for local demos and early
 onboarding because the backend behaves as if all roles were available locally. You can check the current mode with:
 
 ```bash
@@ -16,7 +29,7 @@ If you are only learning SEGB, you can stop here and continue with the rest of t
 
 ## Protected Mode
 
-If `SECRET_KEY` is set, the backend expects an HS256 JWT and enforces route-level roles. Use this mode when you need
+With `AUTH_MODE=local` and `SECRET_KEY` set, the backend expects an HS256 JWT and enforces route-level roles. Use this mode when you need
 real separation between log publishers, readers, and operators.
 
 ### Generate A Secret Key

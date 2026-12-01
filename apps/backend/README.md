@@ -27,7 +27,7 @@ This service exposes the centralized SEGB API and persists triples in Virtuoso.
 |---|---|---|---|
 | `GET` | `/healthz/live` | public | Liveness probe |
 | `GET` | `/healthz/ready` | public | Readiness probe (includes Virtuoso status) |
-| `GET` | `/auth/mode` | public | Current auth mode (`auth_enabled`) |
+| `GET` | `/auth/mode` | public | Current auth mode (`auth_mode`, `auth_enabled`) |
 | `POST` | `/ttl/validate` | `admin` | Validate Turtle payload syntax/semantics before insertion |
 | `POST` | `/ttl` | `logger`, `admin` | Insert Turtle payload into KG |
 | `GET` | `/events` | `auditor`, `admin` | Export current KG as turtle |
@@ -47,8 +47,10 @@ the legacy `POST /log` route. See [Turtle insertion limits](../../docs/reference
 
 Security behavior:
 
-- If `SECRET_KEY` is not set, backend runs in local no-auth mode.
-- If `SECRET_KEY` is set, JWT is required and roles are enforced.
+- `AUTH_MODE` is required (`none`, `local` or `oidc`). The backend refuses to start without it.
+- `AUTH_MODE=none`: local no-auth mode, every request has every role. `SECRET_KEY` must be empty.
+- `AUTH_MODE=local`: `SECRET_KEY` is required, JWT is required and roles are enforced.
+- `AUTH_MODE=oidc` is reserved and refused for now.
 
 Optional API metadata file overrides:
 

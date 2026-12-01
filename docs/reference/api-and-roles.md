@@ -6,10 +6,11 @@ This is the compact reference for the backend routes and the UI access model.
 
 ## Authentication Rule
 
-SEGB behaves differently depending on `SECRET_KEY`.
+SEGB behaves differently depending on `AUTH_MODE`, which is required.
 
-- if `SECRET_KEY` is empty or unset, auth is disabled and the backend grants all roles locally,
-- if `SECRET_KEY` is set, the backend expects a valid HS256 JWT and enforces roles.
+- `none`: auth is disabled and the backend grants all roles locally (open demos only),
+- `local`: the backend expects a valid HS256 JWT signed with `SECRET_KEY` and enforces roles,
+- `oidc`: reserved for external identity providers, not available yet.
 
 ## Backend Endpoints
 
@@ -17,7 +18,7 @@ SEGB behaves differently depending on `SECRET_KEY`.
 |---|---|---|---|
 | `GET` | `/healthz/live` | public | Liveness probe |
 | `GET` | `/healthz/ready` | public | Readiness probe, including Virtuoso status |
-| `GET` | `/auth/mode` | public | Reports whether auth is enabled |
+| `GET` | `/auth/mode` | public | Reports the active auth mode (`auth_mode`) and whether auth is enabled (`auth_enabled`) |
 | `POST` | `/ttl/validate` | `admin` | Validate Turtle before insertion |
 | `POST` | `/ttl` | `logger` or `admin` | Insert Turtle into the graph |
 | `GET` | `/events` | `auditor` or `admin` | Export the current graph as Turtle |

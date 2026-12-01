@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections.abc import Mapping
 from enum import Enum
 from typing import Annotated
 
@@ -25,10 +26,52 @@ class User(BaseModel):
     exp: int | None = None
 
 
-SECRET_KEY = os.getenv("SECRET_KEY") or None
+class AuthMode(str, Enum):
+    NONE = "none"
+    LOCAL = "local"
+    OIDC = "oidc"
+
+
+class AuthConfigError(RuntimeError):
+    """The authentication configuration is missing or inconsistent. The backend must not start."""
+
+
+# Both are set by `configure_auth()` at startup. Until then the mode is unknown and requests fail closed.
+AUTH_MODE: AuthMode | None = None
+SECRET_KEY: str | None = None
 ALGORITHM = "HS256"
 security = HTTPBearer(auto_error=False)
 REQUIRED_TOKEN_CLAIMS = ("username", "roles", "exp")
+
+
+def resolve_auth_config(env: Mapping[str, str]) -> tuple[AuthMode, str | None]:
+    """Reads AUTH_MODE (required) and checks it against the rest of the configuration."""
+    raw_mode = (env.get("AUTH_MODE") or "").strip().lower()
+    if not raw_mode:
+        raise AuthConfigError("AUTH_MODE is required. Set it to 'local', 'oidc' or, for open demos only, 'none'.")
+    try:
+        mode = AuthMode(raw_mode)
+    except ValueError:
+        raise AuthConfigError(f"AUTH_MODE={raw_mode!r} is not valid. Use one of: none, local, oidc.") from None
+
+    secret = env.get("SECRET_KEY") or None
+    if mode is AuthMode.LOCAL and not secret:
+        raise AuthConfigError("AUTH_MODE=local requires SECRET_KEY.")
+    if mode is AuthMode.NONE and secret:
+        raise AuthConfigError(
+            "AUTH_MODE=none but SECRET_KEY is set. Refusing to start so a configured secret is not silently ignored."
+        )
+    if mode is AuthMode.OIDC:
+        raise AuthConfigError("AUTH_MODE=oidc is not implemented yet.")
+    return mode, secret
+
+
+def configure_auth(env: Mapping[str, str] | None = None) -> AuthMode:
+    """Resolves the auth configuration from the environment and activates it."""
+    global AUTH_MODE, SECRET_KEY
+    mode, secret = resolve_auth_config(os.environ if env is None else env)
+    AUTH_MODE, SECRET_KEY = mode, secret
+    return mode
 
 
 def _raise_invalid_token(message: str) -> None:
@@ -57,13 +100,18 @@ def _validate_decoded_claims(decoded: dict[str, object]) -> None:
 async def validate_token(
     auth_credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(security)],
 ) -> User:
-    """Validates JWT token when security is enabled, otherwise grants all roles (local no-auth mode)."""
-    if not SECRET_KEY:
+    """Validates the JWT for the active auth mode. AUTH_MODE=none grants all roles; an unset mode fails closed."""
+    if AUTH_MODE is AuthMode.NONE:
         return User(
             username="anonymous_user",
             name="Unknown User - No Security Enabled",
             roles=[role.value for role in Role],
             exp=None,
+        )
+    if AUTH_MODE is not AuthMode.LOCAL or not SECRET_KEY:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Authentication is not configured",
         )
 
     if auth_credentials is None:

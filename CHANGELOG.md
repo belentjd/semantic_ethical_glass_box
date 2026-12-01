@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Changed
+
+- **Breaking:** `AUTH_MODE` (`none`, `local` or `oidc`) is now required. An empty or unset `SECRET_KEY` no longer turns
+  authentication off by itself, so a missing variable can no longer open the API by accident (#53). To keep the previous
+  behavior set `AUTH_MODE=none` (and leave `SECRET_KEY` empty) for demos, or `AUTH_MODE=local` with your `SECRET_KEY`.
+  The backend refuses to start when `AUTH_MODE` is unset or invalid, when `local` has no `SECRET_KEY`, or when `none`
+  is combined with a `SECRET_KEY`. `oidc` is reserved and refused until it is implemented (#56).
+- Both compose files pass `AUTH_MODE` and fail early when it is missing.
+- `GET /auth/mode` now also returns `auth_mode`; `auth_enabled` is unchanged.
+- An unconfigured auth mode fails closed with `503` instead of granting access.
+
 ### Security
 
 - The root `uv.lock` now locks `dnspython` 2.9.2 instead of 2.9.1

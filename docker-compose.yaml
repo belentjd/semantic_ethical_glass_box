@@ -16,6 +16,7 @@ services:
     environment:
       - LOGGING_LEVEL=DEBUG
       - VERSION=${VERSION:-stable}
+      - AUTH_MODE=${AUTH_MODE:?AUTH_MODE_required}
       - SECRET_KEY=${SECRET_KEY:-}
       - VIRTUOSO_ENDPOINT=${VIRTUOSO_ENDPOINT:-http://segb-virtuoso:8890/sparql-auth}
       - VIRTUOSO_GRAPH_URI=${VIRTUOSO_GRAPH_URI:-http://segb/events}

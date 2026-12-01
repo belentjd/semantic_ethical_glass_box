@@ -83,7 +83,7 @@ class TestPostLog(unittest.TestCase):
 class TestGetHealth(unittest.TestCase):
     def test_is_plain_text_with_the_version_and_needs_no_token(self) -> None:
         client, store = _client(authenticate=False)
-        with mock.patch.object(security, "SECRET_KEY", "secret"):
+        with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.LOCAL, SECRET_KEY="secret"):
             response = client.get("/health")
 
         self.assertEqual(response.status_code, 200)
@@ -112,7 +112,7 @@ class TestDeprecationHeaders(unittest.TestCase):
 
     def test_a_missing_token_gets_401_with_the_headers(self) -> None:
         client, _ = _client(authenticate=False)
-        with mock.patch.object(security, "SECRET_KEY", "secret"):
+        with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.LOCAL, SECRET_KEY="secret"):
             response = client.post("/log", content=TTL, headers=TURTLE)
         self.assertEqual(response.status_code, 401)
         self._assert_deprecated(response)
@@ -133,7 +133,7 @@ class TestTokenRules(unittest.TestCase):
     def test_a_token_without_exp_is_401_on_both_the_legacy_and_the_native_route(self) -> None:
         client, store = _client(authenticate=False)
         headers = {"authorization": f"Bearer {self._token()}"}
-        with mock.patch.object(security, "SECRET_KEY", "secret"):
+        with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.LOCAL, SECRET_KEY="secret"):
             legacy = client.post("/log", content=TTL, headers={**headers, **TURTLE})
             native = client.post("/ttl", json={"ttl_content": TTL}, headers=headers)
 
@@ -143,7 +143,7 @@ class TestTokenRules(unittest.TestCase):
     def test_a_token_with_exp_is_accepted_on_both(self) -> None:
         client, store = _client(authenticate=False)
         headers = {"authorization": f"Bearer {self._token(exp=int(time.time()) + 600)}"}
-        with mock.patch.object(security, "SECRET_KEY", "secret"):
+        with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.LOCAL, SECRET_KEY="secret"):
             legacy = client.post("/log", content=TTL, headers={**headers, **TURTLE})
             native = client.post("/ttl", json={"ttl_content": TTL}, headers=headers)
 
