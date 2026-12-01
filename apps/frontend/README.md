@@ -53,7 +53,7 @@ docker compose -f docker-compose.yaml up --build
 
 ## Auth Note
 
-- Token is optional only when backend runs without `SECRET_KEY`.
+- Token is optional only when backend runs with `AUTH_MODE=none`.
 - If backend security is enabled, set JWT from `/session`.
 
 ## Related Docs

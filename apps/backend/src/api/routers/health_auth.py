@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from api.deps import get_services
-from core.security import SECRET_KEY
+from core import security
 from services.runtime import RuntimeServices
 
 router = APIRouter()
@@ -26,6 +26,10 @@ def ready(request: Request) -> dict[str, bool]:
 
 
 @router.get("/auth/mode")
-def auth_mode() -> dict[str, bool]:
-    return {"auth_enabled": bool(SECRET_KEY)}
+def auth_mode() -> dict[str, str | bool | None]:
+    mode = security.AUTH_MODE
+    return {
+        "auth_mode": mode.value if mode else None,
+        "auth_enabled": mode is not security.AuthMode.NONE,
+    }
 

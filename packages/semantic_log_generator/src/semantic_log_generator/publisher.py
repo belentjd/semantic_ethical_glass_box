@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 import requests
 from requests import RequestException
@@ -19,6 +19,7 @@ class SEGBPublisher:
         *,
         base_url: str,
         token: str | None = None,
+        token_provider: Callable[[], str] | None = None,
         default_user: str | None = None,
         timeout_seconds: float = 20.0,
         verify_tls: bool = True,
@@ -28,9 +29,12 @@ class SEGBPublisher:
             raise ValueError("Parameter 'base_url' must be a non-empty string.")
         if timeout_seconds <= 0:
             raise ValueError("Parameter 'timeout_seconds' must be > 0.")
+        if token and token_provider is not None:
+            raise ValueError("Pass either 'token' or 'token_provider', not both.")
         self.base_url = base_url.rstrip("/")
         self.endpoint = f"{self.base_url}/ttl"
         self.token = token
+        self.token_provider = token_provider
         self.default_user = default_user
         self.timeout_seconds = timeout_seconds
         self.verify_tls = verify_tls
@@ -38,35 +42,36 @@ class SEGBPublisher:
 
     def _headers(self) -> dict[str, str]:
         headers = {"Content-Type": "application/json"}
-        if self.token:
-            headers["Authorization"] = f"Bearer {self.token}"
+        token = self.token_provider() if self.token_provider is not None else self.token
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         return headers
 
-    def _post_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
-        response = requests.post(
-            self.endpoint,
-            json=payload,
-            headers=self._headers(),
-            timeout=self.timeout_seconds,
-            verify=self.verify_tls,
-        )
-        if response.status_code >= 400:
-            raise RuntimeError(f"SEGB API responded with HTTP {response.status_code}: {response.text}")
-        if not response.content:
-            return {"status_code": response.status_code}
-        try:
-            return response.json()
-        except ValueError:
-            return {"status_code": response.status_code, "body": response.text}
-
-    def _post_json_endpoint(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
-        response = requests.post(
+    def _send(self, endpoint: str, payload: dict[str, Any]) -> requests.Response:
+        return requests.post(
             endpoint,
             json=payload,
             headers=self._headers(),
             timeout=self.timeout_seconds,
             verify=self.verify_tls,
         )
+
+    def _forget_token(self) -> bool:
+        """Drops the provider's cached token. Returns False when there is nothing to refresh."""
+        invalidate = getattr(self.token_provider, "invalidate", None)
+        if not callable(invalidate):
+            return False
+        invalidate()
+        return True
+
+    def _post_payload(self, payload: dict[str, Any]) -> dict[str, Any]:
+        return self._post_json_endpoint(self.endpoint, payload)
+
+    def _post_json_endpoint(self, endpoint: str, payload: dict[str, Any]) -> dict[str, Any]:
+        response = self._send(endpoint, payload)
+        if response.status_code == 401 and self._forget_token():
+            # The token may have been revoked or rotated before its expiry. Try once with a fresh one.
+            response = self._send(endpoint, payload)
         if response.status_code >= 400:
             raise RuntimeError(f"SEGB API responded with HTTP {response.status_code}: {response.text}")
         if not response.content:

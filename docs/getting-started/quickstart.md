@@ -69,7 +69,8 @@ and the stack then stops at the reader provisioning step. `VIRTUOSO_READER_PASSW
 This value is only read when the `virtuoso_data` Docker volume is created for the first time. Changing it later
 does not update the password of an existing database.
 
-To keep this first run simple, leave `SECRET_KEY` empty so that authentication remains disabled.
+To keep this first run simple, also set `AUTH_MODE=none` in `.env` so that authentication is disabled. The backend
+refuses to start when `AUTH_MODE` is not set.
 
 ## Step 2 — Start the Stack
 
