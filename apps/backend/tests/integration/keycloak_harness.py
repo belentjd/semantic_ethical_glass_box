@@ -21,6 +21,8 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
+import requests
+
 KEYCLOAK_IMAGE = (
     "quay.io/keycloak/keycloak:26.4@sha256:9409c59bdfb65dbffa20b11e6f18b8abb9281d480c7ca402f51ed3d5977e6007"
 )
@@ -29,6 +31,7 @@ NAME_PREFIX = "segb-it-kc-"
 LABEL_KEY = "segb.integration-test"
 REALM = "segb-test"
 IMPORT_DIR = "/opt/keycloak/data/import"
+SHORT_TOKEN_SECONDS = 6  # access token lifespan of the client the tests let expire
 SEGB_CLIENT = "segb"  # the audience SEGB requires in `aud`
 
 ENTITLEMENT_PREFIX = "urn:mace:egi.eu:group:vo.chcloud.eu:segb"
@@ -76,7 +79,12 @@ def _entitlement_mapper(value: str | list[str], *, in_access_token: bool = True)
 
 
 def _service_client(
-    client_id: str, secret: str, mappers: list[dict], *, default_scopes: list[str] | None = None
+    client_id: str,
+    secret: str,
+    mappers: list[dict],
+    *,
+    default_scopes: list[str] | None = None,
+    attributes: dict[str, str] | None = None,
 ) -> dict:
     document = {
         "clientId": client_id,
@@ -91,6 +99,8 @@ def _service_client(
     }
     if default_scopes is not None:
         document["defaultClientScopes"] = default_scopes
+    if attributes:
+        document["attributes"] = attributes
     return document
 
 
@@ -111,6 +121,19 @@ def realm_document(secret: str) -> dict:
             # Like EGI today: no `aud` claim at all. Keycloak adds `aud: account` through its default `roles` scope,
             # so this client drops the default scopes.
             _service_client("no-audience-svc", secret, [_entitlement_mapper(LOGGER)], default_scopes=[]),
+            # Clients that the lifecycle tests change at the provider while the suite runs.
+            _service_client(
+                "lifecycle-disable-svc",
+                secret,
+                [_audience_mapper(), _entitlement_mapper(LOGGER)],
+                attributes={"access.token.lifespan": str(SHORT_TOKEN_SECONDS)},
+            ),
+            _service_client("lifecycle-role-svc", secret, [_audience_mapper(), _entitlement_mapper(LOGGER)]),
+            _service_client(
+                "lifecycle-userinfo-svc",
+                secret,
+                [_audience_mapper(), _entitlement_mapper(LOGGER, in_access_token=False)],
+            ),
             # Entitlements only at the UserInfo endpoint, not in the access token.
             _service_client(
                 "userinfo-svc", secret, [_audience_mapper(), _entitlement_mapper(LOGGER, in_access_token=False)]
@@ -204,6 +227,62 @@ class KeycloakTestInstance:
                 raise RuntimeError(f"Keycloak exited before it was ready:\n{logs.stdout}{logs.stderr}")
             time.sleep(2)
         raise TimeoutError(f"Keycloak did not become ready at {url}: {last_error}")
+
+    # --- changes at the provider while the suite runs (Keycloak admin REST API) ---
+
+    def _admin(self, method: str, path: str, **kwargs: object) -> requests.Response:
+        token = requests.post(
+            f"{self.base_url}/realms/master/protocol/openid-connect/token",
+            data={"grant_type": "password", "client_id": "admin-cli", "username": "admin",
+                  "password": self.admin_password},
+            timeout=15,
+        ).json()["access_token"]
+        response = requests.request(
+            method,
+            f"{self.base_url}/admin/realms/{REALM}{path}",
+            headers={"Authorization": f"Bearer {token}"},
+            timeout=15,
+            **kwargs,  # type: ignore[arg-type]
+        )
+        response.raise_for_status()
+        return response
+
+    def _client_uuid(self, client_id: str) -> str:
+        return self._admin("GET", "/clients", params={"clientId": client_id}).json()[0]["id"]
+
+    def set_client_enabled(self, client_id: str, enabled: bool) -> None:
+        """Disables or enables a client, which is how an identity is switched off at the provider."""
+        uuid_ = self._client_uuid(client_id)
+        representation = self._admin("GET", f"/clients/{uuid_}").json()
+        representation["enabled"] = enabled
+        self._admin("PUT", f"/clients/{uuid_}", json=representation)
+
+    def set_entitlement(self, client_id: str, value: str | list[str], *, in_access_token: bool = True) -> None:
+        """Changes the entitlement a client's tokens (or its UserInfo) carry, which is a permission change."""
+        uuid_ = self._client_uuid(client_id)
+        mappers = self._admin("GET", f"/clients/{uuid_}/protocol-mappers/models").json()
+        mapper = next(item for item in mappers if item["name"] == "entitlement")
+        mapper["config"] = _entitlement_mapper(value, in_access_token=in_access_token)["config"]
+        self._admin("PUT", f"/clients/{uuid_}/protocol-mappers/models/{mapper['id']}", json=mapper)
+
+    def rotate_signing_key(self) -> None:
+        """Replaces the realm's RSA signing key with a new one and withdraws the old one."""
+        realm_id = self._admin("GET", "").json()["id"]
+        providers = self._admin("GET", "/components", params={"type": "org.keycloak.keys.KeyProvider"}).json()
+        old = [item["id"] for item in providers if item["providerId"] == "rsa-generated"]
+        self._admin(
+            "POST",
+            "/components",
+            json={
+                "name": f"rotated-{uuid.uuid4().hex[:6]}",
+                "providerId": "rsa-generated",
+                "providerType": "org.keycloak.keys.KeyProvider",
+                "parentId": realm_id,
+                "config": {"priority": ["200"], "keySize": ["2048"]},
+            },
+        )
+        for component_id in old:
+            self._admin("DELETE", f"/components/{component_id}")
 
     def stop(self) -> None:
         """Remove this instance's container and nothing else."""

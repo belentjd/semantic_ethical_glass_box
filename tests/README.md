@@ -60,7 +60,9 @@ SEGB_INTEGRATION=1 PYTHONPATH=apps/backend/src:packages/semantic_log_generator/s
 It starts one disposable container of `quay.io/keycloak/keycloak:26.4`, pinned by digest and pulled on first use
 (about 450 MB), with a realm that imports service clients modelling each case: entitlements in the token, only at
 UserInfo, an unmapped entitlement, and a token without `aud` as EGI Check-in issues them today. Tokens are fetched
-by the package's own `ClientCredentialsTokenProvider`. The container has a random admin password, a loopback-only
+by the package's own `ClientCredentialsTokenProvider`. The suite also changes the provider while it runs, through the
+Keycloak admin API, to check how fast a change reaches SEGB: a disabled client, a changed entitlement and a rotated
+signing key (the bounds are listed in `docs/architecture/adr-identity.md`, section 5). The container has a random admin password, a loopback-only
 port and is removed afterwards. With `SEGB_INTEGRATION=1` and no Docker the suite fails; it is never silently skipped.
 
 ## Query account isolation

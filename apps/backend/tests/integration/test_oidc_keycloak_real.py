@@ -8,6 +8,7 @@ no mocks in the verification path. This is what the EGI Check-in integration rel
 from __future__ import annotations
 
 import json
+import time
 import unittest
 from types import SimpleNamespace
 from unittest import mock
@@ -27,6 +28,16 @@ from test_api_endpoints_e2e import FakeVirtuosoStore
 
 TTL = "@prefix ex: <https://example.org/> .\nex:a a ex:B .\n"
 ROLE_MAP = {kc.LOGGER: "logger", kc.AUDITOR: "auditor", kc.ADMIN: "admin"}
+
+
+class Clock:
+    """The clock SEGB's caches use (key refresh, UserInfo). Token expiry is not affected: it uses real time."""
+
+    def __init__(self) -> None:
+        self.now = 1_000.0
+
+    def __call__(self) -> float:
+        return self.now
 
 
 @unittest.skipUnless(harness.integration_enabled(), "set SEGB_INTEGRATION=1 to run against a real Keycloak")
@@ -208,6 +219,91 @@ class TestSegbWithKeycloak(unittest.TestCase):
         with mock.patch.multiple(security, AUTH_MODE=security.AuthMode.OIDC, _VERIFIER=cold):
             response = self.client.post("/ttl", json={"ttl_content": TTL}, headers=self._auth(token))
         self.assertEqual(response.status_code, 503)
+
+    # --- docs/architecture/adr-identity.md, section 5: how changes at the provider reach SEGB ---
+
+    def _configure_with_clock(self, clock: Clock, **overrides: str) -> OidcVerifier:
+        """Like `_configure`, but SEGB's key and UserInfo caches follow a clock the test controls."""
+        env = self._env(**overrides)
+        security.resolve_auth_config(env)  # the same validation the backend runs at startup
+        verifier = OidcVerifier(OidcSettings.from_env(env), clock=clock)
+        patcher = mock.patch.multiple(security, AUTH_MODE=security.AuthMode.OIDC, _VERIFIER=verifier)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        return verifier
+
+    def test_a_disabled_client_gets_no_new_token_but_its_token_works_until_it_expires(self) -> None:
+        self._configure(OIDC_LEEWAY_SECONDS="0")
+        client_id = "lifecycle-disable-svc"
+        token = self.token(client_id)
+        self.assertEqual(self.publish(token).status_code, 201)
+
+        self.idp.set_client_enabled(client_id, False)
+        self.addCleanup(self.idp.set_client_enabled, client_id, True)
+        with self.assertRaises(TokenAcquisitionError):
+            self.token(client_id)
+        # SEGB does not introspect, so the token that was already issued still works...
+        self.assertEqual(self.publish(token).status_code, 201)
+
+        # ...but only until it expires, which bounds how long a disabled identity keeps access.
+        expires_at = jwt.decode(token, options={"verify_signature": False})["exp"]
+        time.sleep(max(0.0, expires_at - time.time()) + 1)
+        response = self.publish(token)
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("Expired Token", response.text)
+
+    def test_a_role_changed_at_the_provider_reaches_new_tokens_and_the_old_token_keeps_its_claims(self) -> None:
+        client_id = "lifecycle-role-svc"
+        old = self.token(client_id)
+        self.assertEqual(self.publish(old).status_code, 201)
+        self.assertEqual(self.client.get("/events", headers=self._auth(old)).status_code, 403)
+
+        self.idp.set_entitlement(client_id, kc.AUDITOR)
+        self.addCleanup(self.idp.set_entitlement, client_id, kc.LOGGER)
+
+        self.assertEqual(self.publish(old).status_code, 201)  # the claims inside it have not changed
+        new = self.token(client_id)
+        self.assertEqual(self.publish(new).status_code, 403)
+        self.assertEqual(self.client.get("/events", headers=self._auth(new)).status_code, 200)
+
+    def test_roles_read_from_userinfo_follow_the_provider_once_the_short_cache_lapses(self) -> None:
+        clock = Clock()
+        self._configure_with_clock(clock)
+        client_id = "lifecycle-userinfo-svc"
+        token = self.token(client_id, scope="openid")
+        self.assertEqual(self.publish(token).status_code, 201)
+
+        self.idp.set_entitlement(client_id, kc.AUDITOR, in_access_token=False)
+        self.addCleanup(self.idp.set_entitlement, client_id, kc.LOGGER, in_access_token=False)
+
+        clock.now += 30  # inside the 60 s UserInfo cache: the old answer is still used
+        self.assertEqual(self.publish(token).status_code, 201)
+        clock.now += 31  # cache lapsed: the same token now gets the new roles
+        self.assertEqual(self.publish(token).status_code, 403)
+        self.assertEqual(self.client.get("/events", headers=self._auth(token)).status_code, 200)
+
+    def test_a_rotated_signing_key_is_followed_and_the_withdrawn_one_stops_being_trusted(self) -> None:
+        clock = Clock()
+        self._configure_with_clock(clock)
+        old = self.token("narratia-backend")
+        self.assertEqual(self.publish(old).status_code, 201)  # warms SEGB's key cache
+
+        self.idp.rotate_signing_key()
+        new = self.token("narratia-backend")
+        self.assertNotEqual(
+            jwt.get_unverified_header(old)["kid"], jwt.get_unverified_header(new)["kid"], "the key did not rotate"
+        )
+
+        # SEGB has not looked at the provider's keys again, so the withdrawn key still verifies.
+        self.assertEqual(self.publish(old).status_code, 201)
+        # A token with a key SEGB does not know triggers a refresh, once at least 30 s have passed since the last one.
+        self.assertEqual(self.publish(new).status_code, 401)
+        clock.now += 31
+        self.assertEqual(self.publish(new).status_code, 201)
+        # The refresh replaced the key set, so the withdrawn key is gone.
+        response = self.publish(old)
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("Unknown signing key", response.text)
 
     @staticmethod
     def _auth(token: str) -> dict[str, str]:

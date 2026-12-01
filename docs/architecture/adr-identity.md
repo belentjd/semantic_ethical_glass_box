@@ -196,6 +196,9 @@ during a provider outage.
 | The provider is unreachable | Cached keys verify tokens for up to 24 h, then requests get 503. Tokens whose roles need UserInfo get 503 once the 60 s cache lapses | Not applicable |
 | Clock drift | 60 s leeway (`OIDC_LEEWAY_SECONDS`) | No leeway: the issuing machine and the server must agree on the time |
 
+These bounds are exercised against a real Keycloak in `apps/backend/tests/integration/test_oidc_keycloak_real.py`: a
+disabled client, a changed entitlement in the token and at UserInfo, and a rotated signing key.
+
 **The delay is therefore at most the remaining lifetime of the token in use.** It is a provider setting in `oidc`
 mode and has to be agreed with ECHOES (section 9). For `local` the CLI accepts up to 30 days; short lifetimes are
 recommended and the maximum is an open decision.
@@ -290,7 +293,7 @@ apart. Audit entries written in `oidc` mode keep their `sub` identity after a ro
 | A service gets, renews and retries tokens, and queues logs when it cannot | `packages/semantic_log_generator/tests/unit/test_client_credentials.py`, `test_oidc_keycloak_real.py` |
 | The audit identity is the authenticated one | the matrix and `test_oidc_keycloak_real.py` |
 | Real provider behaviour | `SEGB_INTEGRATION=1` Keycloak suite, and a manual check against `aai-demo.egi.eu` |
-| **Not yet tested:** a disabled client or a changed role against the propagation bounds of section 5 | to write after approval, with the Keycloak container |
+| A disabled client gets no new token, its token still works until it expires and is refused after; a role change reaches new tokens while the old token keeps its claims; UserInfo roles follow the provider after the 60 s cache; a rotated signing key is followed and the withdrawn one stops being trusted (section 5) | `test_oidc_keycloak_real.py`, the four tests under "section 5" |
 | **Not yet tested:** browser sign-in, logout, rollback drill | after D9 and a staging deployment |
 
 Order of work, each step depending on the previous:
@@ -301,7 +304,7 @@ Order of work, each step depending on the previous:
 4. #56 verification per mode and role mapping. Implemented ahead of step 3.
 5. #57 service tokens. Implemented. Browser sign-in pending (D9).
 6. Provider side: audience mapper, groups, client registration (D5 to D7). Outside this repository.
-7. Conformance evidence (D11) and the propagation tests of section 5.
+7. Conformance evidence (D11).
 
 ## 11. Node evidence (`aai-enforcement`) sketch
 

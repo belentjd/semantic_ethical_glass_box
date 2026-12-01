@@ -36,7 +36,8 @@
   multi-role tokens, plus a check that the matrix and `docs/reference/api-and-roles.md` agree (#54). Startup tests run
   the real lifespan and check that a missing or inconsistent configuration stops the backend and that `/auth/mode`
   reports the active mode (#53). Opt-in tests against a disposable Keycloak (`SEGB_INTEGRATION=1`) cover `AUTH_MODE=oidc` end to end,
-  including the package's token provider.
+  including the package's token provider, and how a disabled client, a changed role and a rotated signing key reach
+  SEGB (#56).
 - `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
   `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
   on `401`. A static `SEGB_API_TOKEN` keeps working (#57).
