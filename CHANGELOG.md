@@ -48,9 +48,10 @@
 - `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
   `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
   on `401`. A static `SEGB_API_TOKEN` keeps working (#57).
-- `examples/worked-example/`: a self-contained worked example to learn the basics of SEGB (read a log, publish it, query
-  the graph and audit where a message came from), with a four-file synthetic scenario, exercises M1-M9, solutions,
-  queries and a dry-run-by-default publish script (#62).
+- A worked example to learn the basics of SEGB (read a log, publish it, query the graph and audit where a message came
+  from), published in the documentation under Guides > Worked Example (`docs/guides/worked-example/`). The runnable
+  material (four-file synthetic scenario, queries and a dry-run-by-default publish script) is in
+  `examples/worked-example/` (#62).
 
 ### Security
 

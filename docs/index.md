@@ -107,5 +107,8 @@ If you use SEGB in your research, please cite the following paper:
 
 If you are new to SEGB, continue with the
 [Quickstart](getting-started/quickstart.md), then move to [Publish Your First Log](guides/publish-your-first-log.md)
-and [Explore the Web UI](guides/explore-the-web-ui.md). 
+and [Explore the Web UI](guides/explore-the-web-ui.md).
+
+If you want a guided exercise on a synthetic scenario, continue with the
+[Worked Example](guides/worked-example/index.md).
 

@@ -1,7 +1,5 @@
 # Minimal glossary
 
-Versión en español: [`conceptos.md`](conceptos.md). Keep both versions in sync.
-
 ## RDF and Turtle
 
 - **Triple**: `subject – predicate – object`. Example: `ex:msg_demo_1 schema:text "Good morning"@en`.
@@ -17,7 +15,7 @@ Versión en español: [`conceptos.md`](conceptos.md). Keep both versions in sync
 | Prefix | Namespace | What it is for |
 |---|---|---|
 | `prov:` | `http://www.w3.org/ns/prov#` | Provenance: `prov:Activity`, `prov:Agent`, `prov:used`, `prov:wasGeneratedBy`, `prov:startedAtTime` |
-| `segb:` | `http://www.gsi.upm.es/ontologies/segb/ns#` | Logged activities and their relations (see `ontology/segb.ttl`) |
+| `segb:` | `http://www.gsi.upm.es/ontologies/segb/ns#` | Logged activities and their relations (see [`ontology/segb.ttl`](https://github.com/gsi-upm/semantic_ethical_glass_box/blob/main/ontology/segb.ttl)) |
 | `mls:` | `http://www.w3.org/ns/mls#` | ML Schema: `mls:Run`, `mls:Model`, `mls:Algorithm`, `mls:Dataset` |
 | `oro:` | `http://kb.openrobots.org#` | OpenRobots: `oro:Robot`, `oro:ListeningEvent`, `oro:DecisionMakingAction`, `oro:SpeechAction` (checked on 24/11/2026 in `share/ontologies/oro.ttl` of `alvarocarrera/openrobots-ontology`, together with `oro:Human`) |
 | `schema:` | `http://schema.org/` | Messages, news, people |
@@ -34,5 +32,5 @@ Versión en español: [`conceptos.md`](conceptos.md). Keep both versions in sync
 ## Roles
 
 - `logger`: publishes (`POST /ttl`).
-- `auditor`: queries (`GET /query`, `GET /history`).
-- `admin`: operates (`/system/logs`, `/logs/insert`).
+- `auditor`: queries and audits (`GET /query`, `GET /history`, `GET /log`).
+- `admin`: everything the other two can do, plus administration (`POST /ttl/validate`, `GET /logs/server`, `POST /ttl/delete_all`). The web pages `/system/logs` and `/logs/insert` belong to the web UI, not to the API.

@@ -1,7 +1,5 @@
 # Exercises: modeling, logs and audit in SEGB
 
-Versión en español: [`ejercicios.md`](ejercicios.md). Keep both versions in sync.
-
 Each module has: **what to do**, **what you should get** and **what to explain in your own words**.
 Do the modules in order. Rule: if your output does not match the expected one, write it down. It is useful data, not a mistake of yours.
 
@@ -13,23 +11,23 @@ they use paths relative to that folder.
 ## Before you start
 
 ### The idea
-SEGB is a "black box" for robots: it stores what happened so it can be reviewed later. In this made-up
-example, a person asks a robot (ARI) for news, and the robot decides and answers.
+SEGB (Semantic Ethical Glass Box) keeps an auditable record of what a robot did, so it can be reviewed
+later. In this made-up example, a person asks a robot (ARI) for news, and the robot decides and answers.
 
 ### What you need to know
 The information is stored in a **graph** made of **triples**: subject, property and object. It is written in
 Turtle files (`.ttl`):
 
 ```turtle
-ex:aviso_1 a schema:Message ;
-    schema:sender ex:robot_ejemplo ;
-    prov:wasGeneratedBy ex:habla_ejemplo .
+ex:notice_1 a schema:Message ;
+    schema:sender ex:robot_example ;
+    prov:wasGeneratedBy ex:speech_example .
 ```
 
-- It reads: "`aviso_1` is a message; `robot_ejemplo` sent it; `habla_ejemplo` generated it".
+- It reads: "`notice_1` is a message; `robot_example` sent it; `speech_example` generated it".
 - `a` means "is a". The `;` repeats the subject and the `.` closes the block.
 - Every thing has a unique address (**URI**). `ex:` abbreviates `http://example.org#`, so
-  `ex:aviso_1` is `<http://example.org#aviso_1>`.
+  `ex:notice_1` is `<http://example.org#notice_1>`.
 - An **activity** is something that happened (listening, deciding, speaking).
 - **SPARQL** is the language to ask questions to the graph. Words with `?` are blanks that get filled in automatically.
 
@@ -79,7 +77,7 @@ Then read [Concepts](concepts.md) (section RDF and Turtle) and check each answer
 
 ## M2. Read the ontology
 
-Open `ontology/segb.ttl` (at the repository root; in the ontology the empty prefix `:` is `segb:`) and find:
+Open [`ontology/segb.ttl`](https://github.com/gsi-upm/semantic_ethical_glass_box/blob/main/ontology/segb.ttl) (in the ontology the empty prefix `:` is `segb:`) and find:
 
 - `:LoggedActivity` (which class is it a subclass of?),
 - `:wasPerformedBy` (what are its `rdfs:domain` and `rdfs:range`?),
@@ -96,7 +94,7 @@ Fill in this table with what you find:
 
 **Explain:** why is `segb:triggeredBy` more general than `segb:triggeredByActivity`? What happens if you use `triggeredBy` instead of the child property?
 
-Now open `ontology/example.ttl`: it contains examples of how these properties are used. Find one of each and note whether it fits your table.
+Now open [`ontology/example.ttl`](https://github.com/gsi-upm/semantic_ethical_glass_box/blob/main/ontology/example.ttl): it contains examples of how these properties are used. Find one of each and note whether it fits your table.
 
 ---
 

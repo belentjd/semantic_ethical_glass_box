@@ -2,6 +2,59 @@
 
 Look at each one **only after trying** the exercise in [Exercises](exercises.md).
 
+## M1. Read Turtle
+
+<details>
+<summary>See the solution of M1</summary>
+
+1. Two distinct subjects: `ex:maria_demo` and `ex:ari_demo`.
+2. `ex:maria_demo` has three types: `prov:Person`, `foaf:Person` and `oro:Human`. Each vocabulary describes the same
+   person from its own point of view, and one resource can have several types.
+3. `a` is a shortcut for `rdf:type` ("is a").
+
+In `foaf:name "Maria Demo"@es`, the subject is `ex:maria_demo` (the one that opens the block), the predicate is
+`foaf:name` and the object is the literal `"Maria Demo"@es`.
+
+</details>
+
+## M2. Read the ontology
+
+<details>
+<summary>See the solution of M2</summary>
+
+`:LoggedActivity` is a subclass of `prov:Activity`.
+
+| Property | Domain | Range | Superproperty |
+|---|---|---|---|
+| `segb:wasPerformedBy` | `segb:LoggedActivity` | `prov:Agent` | `prov:wasAssociatedWith` |
+| `segb:triggeredByActivity` | `segb:LoggedActivity` | `prov:Activity` and `segb:Trigger` | `segb:triggeredBy` |
+| `segb:producedEntityResult` | `segb:LoggedActivity` | `prov:Entity` and `segb:Result` | `segb:producedResult` and `prov:generated` |
+
+`segb:producedActivityResult` is the same idea as `producedEntityResult`, but its range is `prov:Activity` and
+`segb:Result` (the result is an activity), and its only superproperty is `segb:producedResult`.
+
+`segb:triggeredBy` is more general: its range is any `segb:Trigger`, and `triggeredByActivity` narrows it to an
+activity (`triggeredByEntity` narrows it to an entity). If you use `triggeredBy`, the data is still valid, but you lose
+the information about what kind of thing caused the activity.
+
+</details>
+
+## M3. Model a scenario of your own
+
+<details>
+<summary>See the solution of M3</summary>
+
+Any valid scenario works. Check that:
+
+- the answer of `/ttl/validate` has `"valid": true`,
+- the activity has `segb:wasPerformedBy` and `prov:startedAtTime`,
+- the message points to the activity with `prov:wasGeneratedBy`.
+
+"Who" is the agent or the person, "what" is the activity, "when" is `prov:startedAtTime` and "why" is what triggered
+the activity (`segb:triggeredByActivity`).
+
+</details>
+
 ## M4. Send the scenario
 
 <details>
