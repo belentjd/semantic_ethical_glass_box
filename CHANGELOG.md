@@ -29,7 +29,9 @@
 - `AUTH_MODE=oidc` accepts access tokens from an external OIDC provider such as EGI Check-in. It discovers and caches
   the provider's keys (refreshed on an unknown `kid`, rate limited), verifies signature, `iss`, `aud` and lifetime,
   accepts asymmetric algorithms only, and maps `eduperson_entitlement` values to `logger`, `auditor` and `admin` through
-  `OIDC_ROLE_MAP`, with a UserInfo fallback. It fails closed when the provider cannot be reached (#56).
+  `OIDC_ROLE_MAP`, with a UserInfo fallback. It fails closed when the provider cannot be reached (#56). It is tested
+  against a Keycloak container but not yet proven end to end against a real EGI Check-in (no `aud` in EGI tokens, role
+  mapping and service-client tokens untried); the open checks are tracked in #66.
 - Both compose files mount `SEGB_PUBLIC_KEYS_DIR` (default `./keys`) at `/keys` and pass the `SEGB_*` and `OIDC_*`
   settings.
 - Dependency `pyjwt[crypto]` (adds `cryptography`).

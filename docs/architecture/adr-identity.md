@@ -2,7 +2,9 @@
 
 Status: **accepted with external dependencies** (decision record for issue #55; implemented by #53, #56 and #57, verified by #54).
 On 2026-12-01 the maintainer decided D1, D2, D4, D7, D8 and D9. D3, D5, D6, D10 and D11 wait for access to the ECHOES
-identity provider. Section 9 has the status of each decision.
+identity provider. Section 9 has the status of each decision. What is still unverified against a real EGI Check-in
+(audience mapper, role groups, service-client token, `scope=openid`) is tracked in #66 and summarised in
+`docs/operations/authentication-and-jwt.md`, "Verification Status Of `oidc`".
 
 The code described here was written before the approval that #56 and #57 ask for. The decisions taken on 2026-12-01
 confirm it as it stands. If a decision that is still open goes the other way, the implementation changes, not the other

@@ -162,6 +162,26 @@ How it behaves:
 - **Opaque tokens are not supported.** SEGB expects the access token to be a JWT. EGI Check-in issues JWTs; see the
   decision record.
 
+### Verification Status Of `oidc`
+
+`oidc` mode is implemented and tested against a real Keycloak container, but it has **not** yet been proven end to end
+against a real EGI Check-in. Treat it as ready to try, not as proven in production. The open checks are tracked in
+[issue #66](https://github.com/gsi-upm/semantic_ethical_glass_box/issues/66).
+
+| Check | Status |
+|---|---|
+| Discovery, published keys, signature, `iss` and `exp` against the EGI demo (`aai-demo.egi.eu`, user token) | Verified |
+| UserInfo answer and `sub` match against the EGI demo | Verified |
+| Whole flow (roles, forged and unsigned tokens, client credentials) against a Keycloak container | Verified in tests |
+| `aud` in EGI tokens | **Missing.** EGI tokens carry no `aud`, so SEGB refuses them until an audience mapper with SEGB's client id exists |
+| Entitlement to role mapping with a user in a real EGI group | **Not tried.** The test account had no group |
+| Token from a real EGI service client (Client Credentials) | **Not tried** |
+| `scope=openid` needed for the UserInfo fallback with a service client | **Not known** |
+
+On the EGI demo the group authority is probably `aai-demo.egi.eu`, not `aai.egi.eu`, so the `OIDC_ROLE_MAP` values in the
+examples on this page need that suffix there. Until the open checks pass, use `local` mode for deployments that must
+work today.
+
 ## Services And Robots In `oidc` Mode
 
 A service should not hold a token that expires. Register a client for the service with the provider (one per
