@@ -12,7 +12,7 @@ Variables opcionales:
   SEGB_TOKEN  token Bearer, solo si la autenticación está activada. No se imprime.
 
 Uso:
-    python3 publica_escenario.py                      # ensayo: valida ttl/escenario/*.ttl (junto a este script)
+    python3 publica_escenario.py                      # ensayo: valida ttl/scenario/*.ttl (junto a este script)
     python3 publica_escenario.py --enviar             # valida y envía, un log por fichero
     python3 publica_escenario.py --carpeta otra       # usa ttl/otra/
     python3 publica_escenario.py --enviar --sin-validar   # con token logger (validar exige admin)
@@ -71,7 +71,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--url", default=os.environ.get("SEGB_URL", "http://localhost:5000"),
                         help="URL del backend / backend URL")
-    parser.add_argument("--carpeta", default="escenario",
+    parser.add_argument("--carpeta", default="scenario",
                         help="subcarpeta de ttl/ con los ficheros (orden alfabético) / "
                              "subfolder of ttl/ with the files (alphabetical order)")
     parser.add_argument("--user", default="demo_user",

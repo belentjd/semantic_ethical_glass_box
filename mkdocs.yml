@@ -34,6 +34,11 @@ nav:
       - Explore the Web UI: guides/explore-the-web-ui.md
       - Shared Context Workflow: guides/shared-context-workflow.md
       - ROS4HRI Integration: guides/ros4hri-integration.md
+      - Worked Example:
+          - Overview: guides/worked-example/index.md
+          - Exercises: guides/worked-example/exercises.md
+          - Solutions: guides/worked-example/solutions.md
+          - Concepts: guides/worked-example/concepts.md
   - Operations:
       - Centralized Deployment: operations/centralized-deployment.md
       - Authentication and JWT: operations/authentication-and-jwt.md
