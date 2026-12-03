@@ -34,6 +34,8 @@ from utils.prefix_utils import (
 )
 from utils.query_scope import QueryScopeError, check_read_query_scope
 
+SPARQL_RESULTS_JSON = "application/sparql-results+json"
+
 
 class _RevokedAdapter(requests.adapters.BaseAdapter):
     """Transport that refuses every request, so a session that was dropped can no longer reach Virtuoso."""
@@ -575,6 +577,18 @@ class VirtuosoModel:
         }
 
     def run_custom_query(self, query: str, *, allow_updates: bool = False) -> str:
+        content, _ = self._run_query(query, allow_updates=allow_updates, sparql_json=False)
+        return content
+
+    def run_read_query(self, query: str, *, sparql_json: bool = False) -> tuple[str, str]:
+        """Runs a read-only query and returns ``(content, media_type)``.
+
+        With ``sparql_json`` a ``SELECT`` or ``ASK`` returns Virtuoso's SPARQL JSON results unchanged, which keep the
+        row order of ``ORDER BY``. Any other case returns Turtle, as ``run_custom_query`` does.
+        """
+        return self._run_query(query, allow_updates=False, sparql_json=sparql_json)
+
+    def _run_query(self, query: str, *, allow_updates: bool, sparql_json: bool) -> tuple[str, str]:
         validation = self.validate_query(query, allow_updates=allow_updates)
         if not bool(validation.get("valid")):
             message = str(validation.get("message") or "Invalid SPARQL query.")
@@ -599,11 +613,11 @@ class VirtuosoModel:
                 detail = response_text[:400] if response_text else str(error)
                 raise ValueError(f"SPARQL update rejected: {detail}") from error
             if self._update_uses_graph_clause(query):
-                return "SPARQL update executed successfully."
-            return f"SPARQL update executed successfully on default graph <{self.graph_uri}>."
+                return "SPARQL update executed successfully.", "text/plain"
+            return f"SPARQL update executed successfully on default graph <{self.graph_uri}>.", "text/plain"
 
         is_construct = kind == "construct"
-        accept_header = "text/turtle" if is_construct else "application/sparql-results+json"
+        accept_header = "text/turtle" if is_construct else SPARQL_RESULTS_JSON
 
         # The reader's ACLs constrain local triple reads and writes. The dataset pin also hides graph-name
         # metadata, and the scope check is still required to reject remote SERVICE identities.
@@ -626,6 +640,9 @@ class VirtuosoModel:
             response_text = (response.text or "").strip()
             detail = response_text[:400] if response_text else str(error)
             raise ValueError(f"SPARQL query rejected: {detail}") from error
+
+        if sparql_json and kind in {"select", "ask"}:
+            return response.text, SPARQL_RESULTS_JSON
 
         graph = Graph()
 
@@ -660,7 +677,7 @@ class VirtuosoModel:
         turtle_result = graph.serialize(format="turtle", encoding="utf-8")
         if isinstance(turtle_result, bytes):
             turtle_result = turtle_result.decode()
-        return clean_prefixes_with_numbers(turtle_result)
+        return clean_prefixes_with_numbers(turtle_result), "text/turtle"
 
     def delete_all_triples(self, *, audit: AuditContext) -> str | None:
         """Clears the events graph after storing its full dump in a deletion audit entry.

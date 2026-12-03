@@ -5,8 +5,8 @@ from __future__ import annotations
 from asyncio import Lock
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import JSONResponse, PlainTextResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, Response
 
 from api.deps import get_log_service, require_virtuoso_ready
 from api.request_context import build_request_actor, request_actor_context
@@ -17,6 +17,16 @@ from utils.audit import AuditContext
 
 router = APIRouter()
 transaction_lock = Lock()
+
+SPARQL_RESULTS_JSON = "application/sparql-results+json"
+
+
+def _accepts_sparql_json(accept: str | None) -> bool:
+    """True when the Accept header names SPARQL JSON results; anything else keeps the Turtle default."""
+    if not accept:
+        return False
+    media_ranges = (part.split(";", 1)[0].strip().lower() for part in accept.split(","))
+    return SPARQL_RESULTS_JSON in media_ranges
 
 
 @router.post("/ttl/validate", response_model=TtlValidationResponse)
@@ -109,18 +119,25 @@ async def execute_query(
     query: str,
     _: Annotated[None, Depends(require_virtuoso_ready)],
     user: Annotated[User, Depends(validate_token)],
+    accept: Annotated[str | None, Header()] = None,
 ):
+    """Runs a read-only query. Turtle by default; SPARQL JSON results, in query order, with that Accept header."""
     require_roles(user, allowed=(Role.AUDITOR, Role.ADMIN))
     service: LogService = get_log_service(request)
     request_actor = build_request_actor(request, user.username)
 
     with request_actor_context(request, request_actor):
         try:
-            result = service.execute_query(query=query, actor=request_actor.actor, origin_ip=request_actor.origin_ip)
+            content, media_type = service.execute_query(
+                query=query,
+                actor=request_actor.actor,
+                origin_ip=request_actor.origin_ip,
+                sparql_json=_accepts_sparql_json(accept),
+            )
         except (PermissionError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
-    return PlainTextResponse(content=result, media_type="text/turtle")
+    return Response(content=content, media_type=media_type)
 
 
 @router.post("/query/validate", response_model=QueryValidationResponse)

@@ -40,6 +40,17 @@ class TestVirtuosoGraphStoreAdapter(unittest.TestCase):
         client.delete_all_triples.assert_called_once_with(audit=audit)
         client.close_connection.assert_called_once_with()
 
+    def test_adapter_delegates_read_queries_with_the_requested_format(self) -> None:
+        client = Mock()
+        client.run_read_query.return_value = ('{"head": {}, "boolean": true}', "application/sparql-results+json")
+        adapter = VirtuosoGraphStoreAdapter(client=client)
+
+        self.assertEqual(
+            adapter.run_read_query("ASK { ?s ?p ?o }", sparql_json=True),
+            ('{"head": {}, "boolean": true}', "application/sparql-results+json"),
+        )
+        client.run_read_query.assert_called_once_with("ASK { ?s ?p ?o }", sparql_json=True)
+
 
 if __name__ == "__main__":
     unittest.main()

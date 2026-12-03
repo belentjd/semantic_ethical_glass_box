@@ -26,7 +26,7 @@ See [Authentication and JWT](../operations/authentication-and-jwt.md) for the co
 | `POST` | `/ttl/validate` | `admin` | Validate Turtle before insertion |
 | `POST` | `/ttl` | `logger` or `admin` | Insert Turtle into the graph |
 | `GET` | `/events` | `auditor` or `admin` | Export the current graph as Turtle |
-| `GET` | `/query` | `auditor` or `admin` | Execute a read-only SPARQL query over the events graph; queries that reach other graphs, `SERVICE` or non-XSD functions get `422` |
+| `GET` | `/query` | `auditor` or `admin` | Execute a read-only SPARQL query over the events graph; queries that reach other graphs, `SERVICE` or non-XSD functions get `422`. Turtle by default; see [Run Query](#run-query) for ordered JSON results |
 | `POST` | `/query/validate` | `auditor` or `admin` | Validate a read-only SPARQL query |
 | `POST` | `/ttl/delete_all` | `admin` | Delete graph content (the removed graph is kept in the audit trail) |
 | `POST` | `/log` | `logger` or `admin` | **Deprecated** (0.4.x): insert Turtle sent as the raw body; see [Legacy API](legacy-api.md) |
@@ -113,6 +113,27 @@ limit or prove that memory settings can never affect other data or Virtuoso vers
   "query": "SELECT * WHERE { ?s ?p ?o } LIMIT 10"
 }
 ```
+
+### Run Query
+
+`GET /query?query=...`
+
+The response is Turtle (`text/turtle`) by default. Each `SELECT` row becomes a blank node of type
+`http://example.org/Result` with one property per variable. Turtle has no row order, so `ORDER BY` only decides which
+rows `LIMIT` and `OFFSET` keep, not the order in which they come back.
+
+To keep the order, ask for SPARQL JSON results:
+
+```bash
+curl -G "http://localhost:5000/query" \
+  -H "Accept: application/sparql-results+json" \
+  --data-urlencode "query=SELECT ?t WHERE { ?m <http://schema.org/text> ?t } ORDER BY ?t LIMIT 5"
+```
+
+With that header a `SELECT` or `ASK` returns
+[SPARQL 1.1 Query Results JSON](https://www.w3.org/TR/sparql11-results-json/) as Virtuoso produces it, rows in query
+order. `CONSTRUCT` and `DESCRIBE` return Turtle whatever the header says. Any other `Accept` value, such as
+`application/json`, keeps the Turtle default. Add `-H "Authorization: Bearer $TOKEN"` when authentication is enabled.
 
 ### Delete Graph Content
 

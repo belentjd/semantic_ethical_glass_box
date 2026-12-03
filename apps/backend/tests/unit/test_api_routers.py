@@ -44,6 +44,7 @@ class TestApiRouters(unittest.TestCase):
                         query="INSERT DATA { <a> <b> <c> . }",
                         _=None,
                         user=self.admin_user,
+                        accept=None,
                     )
                 )
 
@@ -53,7 +54,45 @@ class TestApiRouters(unittest.TestCase):
             query="INSERT DATA { <a> <b> <c> . }",
             actor="admin",
             origin_ip="127.0.0.1",
+            sparql_json=False,
         )
+
+    def test_execute_query_asks_for_sparql_json_only_when_the_accept_header_names_it(self) -> None:
+        cases = (
+            (None, False),
+            ("text/turtle", False),
+            ("application/json, text/plain, */*", False),
+            ("application/sparql-results+json", True),
+            ("text/turtle;q=0.5, application/sparql-results+json", True),
+            ("Application/SPARQL-Results+JSON; charset=utf-8", True),
+        )
+        for accept, expected in cases:
+            with self.subTest(accept=accept):
+                service = Mock()
+                media_type = "application/sparql-results+json" if expected else "text/turtle"
+                service.execute_query.return_value = ("body", media_type)
+                with (
+                    patch("api.routers.graph_ops.require_roles"),
+                    patch("api.routers.graph_ops.get_log_service", return_value=service),
+                    patch("api.routers.graph_ops.build_request_actor", return_value=self.request_actor),
+                    patch(
+                        "api.routers.graph_ops.request_actor_context",
+                        side_effect=lambda request, request_actor: nullcontext(request_actor),
+                    ),
+                ):
+                    response = asyncio.run(
+                        graph_ops.execute_query(
+                            request=self.request,  # type: ignore[arg-type]
+                            query="SELECT ?s WHERE { ?s ?p ?o }",
+                            _=None,
+                            user=self.admin_user,
+                            accept=accept,
+                        )
+                    )
+
+                self.assertEqual(service.execute_query.call_args.kwargs["sparql_json"], expected)
+                self.assertTrue(response.headers["content-type"].startswith(media_type))
+                self.assertEqual(response.body, b"body")
 
     def test_insert_ttl_rejects_when_transaction_lock_is_already_taken(self) -> None:
         busy_lock = Mock()

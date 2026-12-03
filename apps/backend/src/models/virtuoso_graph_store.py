@@ -37,6 +37,9 @@ class VirtuosoGraphStoreAdapter(GraphStorePort):
     def run_custom_query(self, query: str, *, allow_updates: bool = False) -> str:
         return self.client.run_custom_query(query, allow_updates=allow_updates)
 
+    def run_read_query(self, query: str, *, sparql_json: bool = False) -> tuple[str, str]:
+        return self.client.run_read_query(query, sparql_json=sparql_json)
+
     def delete_all_triples(self, *, audit: AuditContext) -> str | None:
         return self.client.delete_all_triples(audit=audit)
 

@@ -39,6 +39,10 @@ class GraphStorePort(Protocol):
     def run_custom_query(self, query: str, *, allow_updates: bool = False) -> str:
         ...
 
+    def run_read_query(self, query: str, *, sparql_json: bool = False) -> tuple[str, str]:
+        """Read-only query; returns ``(content, media_type)``. ``sparql_json`` asks for SPARQL JSON results."""
+        ...
+
     def delete_all_triples(self, *, audit: AuditContext) -> str | None:
         ...
 

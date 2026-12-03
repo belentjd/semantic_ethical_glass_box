@@ -48,6 +48,11 @@
 - `semantic_log_generator`: `ClientCredentialsTokenProvider` and `token_provider=` for `SEGBPublisher` and
   `HTTPSharedContextResolver` fetch and refresh tokens with the Client Credentials grant (`SEGB_OIDC_*`), and retry once
   on `401`. A static `SEGB_API_TOKEN` keeps working (#57).
+- `GET /query` returns SPARQL JSON results (`application/sparql-results+json`) when the request sends
+  `Accept: application/sparql-results+json`. For `SELECT` and `ASK` the body is Virtuoso's result unchanged, so the rows
+  keep the order of `ORDER BY`, which the Turtle response loses. Turtle stays the default, so the web UI and other
+  clients are unchanged; `CONSTRUCT` and `DESCRIBE` always return Turtle. The query, the read-only account and the
+  dataset pin are the same in both formats (#59).
 
 ### Security
 

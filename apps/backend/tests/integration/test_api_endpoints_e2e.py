@@ -54,6 +54,13 @@ class FakeVirtuosoStore:
         self.last_executed_query = (query, allow_updates)
         return "@prefix ex: <https://example.org/> ."
 
+    def run_read_query(self, query: str, *, sparql_json: bool = False) -> tuple[str, str]:
+        self.last_executed_query = (query, False)
+        self.last_sparql_json = sparql_json
+        if sparql_json:
+            return '{"head": {"vars": []}, "results": {"bindings": []}}', "application/sparql-results+json"
+        return "@prefix ex: <https://example.org/> .", "text/turtle"
+
     def route_usage(self, route: str) -> dict:
         return self.usage.get(route, {"count": 0, "first_used_at": None, "last_used_at": None})
 
@@ -233,6 +240,39 @@ class TestApiEndpointsE2E(unittest.TestCase):
         self.assertEqual(execute_response.status_code, 200)
         self.assertIn("@prefix ex:", execute_response.text)
         self.assertEqual(services.virtuoso.last_executed_query, ("SELECT ?s WHERE { ?s ?p ?o } LIMIT 1", False))
+        self.assertTrue(execute_response.headers["content-type"].startswith("text/turtle"))
+        self.assertFalse(services.virtuoso.last_sparql_json)
+
+    def test_query_returns_sparql_json_when_the_client_accepts_it(self) -> None:
+        client, services = _build_test_app(roles=["auditor"], virtuoso_ok=True)
+        try:
+            response = client.get(
+                "/query",
+                params={"query": "SELECT ?s WHERE { ?s ?p ?o } ORDER BY ?s"},
+                headers={"Accept": "application/sparql-results+json"},
+            )
+        finally:
+            client.close()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("application/sparql-results+json"))
+        self.assertEqual(response.json()["results"]["bindings"], [])
+        self.assertTrue(services.virtuoso.last_sparql_json)
+
+    def test_query_keeps_turtle_for_other_accept_values(self) -> None:
+        client, services = _build_test_app(roles=["auditor"], virtuoso_ok=True)
+        try:
+            response = client.get(
+                "/query",
+                params={"query": "SELECT ?s WHERE { ?s ?p ?o }"},
+                headers={"Accept": "application/json, text/plain, */*"},
+            )
+        finally:
+            client.close()
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.headers["content-type"].startswith("text/turtle"))
+        self.assertFalse(services.virtuoso.last_sparql_json)
 
     def test_shared_context_resolve_returns_structured_payload(self) -> None:
         client, services = _build_test_app(roles=["admin"], virtuoso_ok=True)

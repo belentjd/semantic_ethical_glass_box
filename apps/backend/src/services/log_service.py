@@ -59,7 +59,8 @@ class LogService:
         )
         return ttl_text
 
-    def execute_query(self, *, query: str, actor: str, origin_ip: str) -> str:
+    def execute_query(self, *, query: str, actor: str, origin_ip: str, sparql_json: bool = False) -> tuple[str, str]:
+        """Runs a read-only query and returns ``(content, media_type)``; ``sparql_json`` keeps the row order."""
         query_preview = " ".join(query.split())
         if len(query_preview) > 160:
             query_preview = f"{query_preview[:157]}..."
@@ -70,14 +71,15 @@ class LogService:
             origin_ip,
             query_preview,
         )
-        result_ttl = self.virtuoso.run_custom_query(query, allow_updates=False)
+        content, media_type = self.virtuoso.run_read_query(query, sparql_json=sparql_json)
         logger.info(
-            "SPARQL query completed (actor=%s, ip=%s, bytes=%d)",
+            "SPARQL query completed (actor=%s, ip=%s, bytes=%d, media_type=%s)",
             actor,
             origin_ip,
-            len(result_ttl.encode("utf-8")),
+            len(content.encode("utf-8")),
+            media_type,
         )
-        return result_ttl
+        return content, media_type
 
     def validate_query(self, *, query: str, actor: str, origin_ip: str) -> dict:
         query_preview = " ".join(query.split())
