@@ -36,7 +36,9 @@ CONSTRUCT_TTL = "<urn:a> <urn:b> <urn:c> ."
 
 def _reader_session(body: str, payload: dict | None = None) -> Mock:
     session = Mock()
-    session.get.return_value = Mock(raise_for_status=Mock(), text=body, json=Mock(return_value=payload))
+    session.get.return_value = Mock(
+        raise_for_status=Mock(), text=body, content=body.encode("utf-8"), json=Mock(return_value=payload)
+    )
     return session
 
 
@@ -80,6 +82,18 @@ class TestReadQueryAsSparqlJson(_ModelState):
         values = [row["n"]["value"] for row in json.loads(content)["results"]["bindings"]]
         self.assertEqual(values, ["14", "15", "20", "28", "28", "28"])
         self.assertEqual(reader.get.call_args.kwargs["headers"]["Accept"], SPARQL_JSON)
+
+    def test_non_ascii_values_survive_even_when_requests_would_guess_the_wrong_encoding(self) -> None:
+        payload = {"head": {"vars": ["t"]}, "results": {"bindings": [{"t": {"type": "literal", "value": "á ñ"}}]}}
+        body = json.dumps(payload, ensure_ascii=False)
+        session = _reader_session(body, payload)
+        # What requests does for a type without charset: the guess is wrong for short UTF-8 text.
+        session.get.return_value.text = body.encode("utf-8").decode("latin-1")
+        VirtuosoModel._reader_session = session
+
+        content, _ = VirtuosoModel().run_read_query("SELECT ?t WHERE { ?s ?p ?t }", sparql_json=True)
+
+        self.assertEqual(json.loads(content)["results"]["bindings"][0]["t"]["value"], "á ñ")
 
     def test_ask_returns_the_boolean_as_sparql_json(self) -> None:
         body = json.dumps(ASK_RESULT)

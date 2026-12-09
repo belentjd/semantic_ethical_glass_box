@@ -93,6 +93,7 @@ class TestApiRouters(unittest.TestCase):
                 self.assertEqual(service.execute_query.call_args.kwargs["sparql_json"], expected)
                 self.assertTrue(response.headers["content-type"].startswith(media_type))
                 self.assertEqual(response.body, b"body")
+                self.assertEqual(response.headers["vary"], "Accept")
 
     def test_insert_ttl_rejects_when_transaction_lock_is_already_taken(self) -> None:
         busy_lock = Mock()

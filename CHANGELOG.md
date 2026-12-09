@@ -52,7 +52,8 @@
   `Accept: application/sparql-results+json`. For `SELECT` and `ASK` the body is Virtuoso's result unchanged, so the rows
   keep the order of `ORDER BY`, which the Turtle response loses. Turtle stays the default, so the web UI and other
   clients are unchanged; `CONSTRUCT` and `DESCRIBE` always return Turtle. The query, the read-only account and the
-  dataset pin are the same in both formats (#59).
+  dataset pin are the same in both formats (#59). The body is decoded as UTF-8, so accents survive, and the response
+  carries `Vary: Accept` so a cache does not serve Turtle to a client that asked for JSON.
 
 ### Security
 

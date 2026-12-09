@@ -642,7 +642,9 @@ class VirtuosoModel:
             raise ValueError(f"SPARQL query rejected: {detail}") from error
 
         if sparql_json and kind in {"select", "ask"}:
-            return response.text, SPARQL_RESULTS_JSON
+            # Virtuoso sends no charset for this type, so response.text would guess the encoding and can corrupt
+            # accents. SPARQL JSON is UTF-8 by definition.
+            return response.content.decode("utf-8"), SPARQL_RESULTS_JSON
 
         graph = Graph()
 

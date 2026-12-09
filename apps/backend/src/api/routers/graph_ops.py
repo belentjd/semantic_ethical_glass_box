@@ -22,7 +22,10 @@ SPARQL_RESULTS_JSON = "application/sparql-results+json"
 
 
 def _accepts_sparql_json(accept: str | None) -> bool:
-    """True when the Accept header names SPARQL JSON results; anything else keeps the Turtle default."""
+    """True when the Accept header names SPARQL JSON results; anything else keeps the Turtle default.
+
+    Quality values are not weighed: ``application/sparql-results+json;q=0`` still counts as asking for JSON.
+    """
     if not accept:
         return False
     media_ranges = (part.split(";", 1)[0].strip().lower() for part in accept.split(","))
@@ -137,7 +140,8 @@ async def execute_query(
         except (PermissionError, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
-    return Response(content=content, media_type=media_type)
+    # The body depends on the Accept header, so a cache in between must key on it.
+    return Response(content=content, media_type=media_type, headers={"Vary": "Accept"})
 
 
 @router.post("/query/validate", response_model=QueryValidationResponse)
