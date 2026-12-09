@@ -23,6 +23,9 @@
 - `tools.generate_jwt` signs with `--private-key-file` and `--kid`, and a new `keygen` command creates key pairs
   (private key written with mode `0600`, never overwritten). `--secret-env`, `--secret-file` and `--allow-weak-secret`
   are removed.
+- Documentation links now use one canonical address, `https://semantic-ethical-glass-box.readthedocs.io/en/stable/`,
+  in the README, the backend API description and error text, the legacy `Link` header, the container image labels and
+  the `semantic_log_generator` package metadata. The `0.x` documentation link in the README is unchanged.
 
 ### Added
 

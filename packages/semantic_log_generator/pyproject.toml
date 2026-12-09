@@ -32,7 +32,7 @@ dependencies = [
 [project.urls]
 Homepage = "https://github.com/gsi-upm/semantic_ethical_glass_box"
 Repository = "https://github.com/gsi-upm/semantic_ethical_glass_box"
-Documentation = "https://semantic-ethical-black-box-segb.readthedocs.io/en/stable/package/"
+Documentation = "https://semantic-ethical-glass-box.readthedocs.io/en/stable/package/"
 Issues = "https://github.com/gsi-upm/semantic_ethical_glass_box/issues"
 Changelog = "https://github.com/gsi-upm/semantic_ethical_glass_box/blob/main/packages/semantic_log_generator/CHANGELOG.md"
 
