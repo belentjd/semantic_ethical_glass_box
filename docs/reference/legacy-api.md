@@ -40,7 +40,7 @@ Every response of the two routes, errors included, carries:
 
 ```text
 Deprecation: true
-Link: <https://semantic-ethical-glass-box.readthedocs.io/en/latest/reference/legacy-api/>; rel="deprecation"; type="text/html"
+Link: <https://semantic-ethical-glass-box.readthedocs.io/en/stable/reference/legacy-api/>; rel="deprecation"; type="text/html"
 ```
 
 ## Measuring Usage
