@@ -23,6 +23,9 @@
 - `tools.generate_jwt` signs with `--private-key-file` and `--kid`, and a new `keygen` command creates key pairs
   (private key written with mode `0600`, never overwritten). `--secret-env`, `--secret-file` and `--allow-weak-secret`
   are removed.
+- Documentation links now use one canonical address, `https://semantic-ethical-glass-box.readthedocs.io/en/stable/`,
+  in the README, the backend API description and error text, the legacy `Link` header, the container image labels and
+  the `semantic_log_generator` package metadata. The `0.x` documentation link in the README is unchanged.
 
 ### Added
 
@@ -54,6 +57,10 @@
   clients are unchanged; `CONSTRUCT` and `DESCRIBE` always return Turtle. The query, the read-only account and the
   dataset pin are the same in both formats (#59). The body is decoded as UTF-8, so accents survive, and the response
   carries `Vary: Accept` so a cache does not serve Turtle to a client that asked for JSON.
+- A worked example to learn the basics of SEGB (read a log, publish it, query the graph and audit where a message came
+  from), published in the documentation under Guides > Worked Example (`docs/guides/worked-example/`). The runnable
+  material (four-file synthetic scenario, queries and a dry-run-by-default publish script) is in
+  `examples/worked-example/` (#62).
 
 ### Security
 

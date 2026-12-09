@@ -8,6 +8,7 @@ This directory contains runnable material to validate and demonstrate the SEGB s
 - `simulations/`: executable simulation use cases (UC-01 .. UC-05)
 - `notebooks/`: tutorial notebooks mapped to simulation use cases
 - `data/`: optional input data
+- `worked-example/`: runnable material (synthetic scenario, queries and publish script) for the worked example to read a log, publish it, query the graph and audit a response; the guide is in the [documentation](../docs/guides/worked-example/index.md); see [`worked-example/README.md`](worked-example/README.md)
 
 ## Simulation Use Cases
 

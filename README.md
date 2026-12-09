@@ -108,7 +108,7 @@ If `/reports` shows populated cards and `/kg-graph` shows connected nodes, you h
 ## Documentation
 
 The full documentation is available on Read the Docs:
-[semantic-ethical-black-box-segb.readthedocs.io/en/latest](https://semantic-ethical-black-box-segb.readthedocs.io/en/latest/)
+[semantic-ethical-glass-box.readthedocs.io/en/stable](https://semantic-ethical-glass-box.readthedocs.io/en/stable/)
 
 Use these pages as the main reading path:
 
@@ -122,6 +122,7 @@ Use these pages as the main reading path:
 - ROS integration: [ROS4HRI Integration](docs/guides/ros4hri-integration.md)
 - Deployment and operation: [Centralized Deployment](docs/operations/centralized-deployment.md), [Authentication and JWT](docs/operations/authentication-and-jwt.md)
 - Protocol and data reference: [API and Roles](docs/reference/api-and-roles.md), [Ontology](docs/reference/ontology.md)
+- Learn the basics step by step: [Worked example](docs/guides/worked-example/index.md) (exercises on a synthetic scenario: read Turtle, publish, query and audit)
 
 If you prefer to browse the docs from the repository, start at [docs/index.md](docs/index.md).
 

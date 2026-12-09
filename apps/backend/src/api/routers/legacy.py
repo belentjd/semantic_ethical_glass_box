@@ -22,7 +22,7 @@ from services.log_service import LogService
 
 logger = logging.getLogger("segb.server")
 
-LEGACY_DOC_URL = "https://semantic-ethical-glass-box.readthedocs.io/en/latest/reference/legacy-api/"
+LEGACY_DOC_URL = "https://semantic-ethical-glass-box.readthedocs.io/en/stable/reference/legacy-api/"
 DEPRECATION_HEADERS = {
     "Deprecation": "true",
     "Link": f'<{LEGACY_DOC_URL}>; rel="deprecation"; type="text/html"',

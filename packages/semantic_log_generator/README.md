@@ -153,10 +153,10 @@ Environment variables for `build_http_shared_context_resolver_from_env()`:
 
 ## Related Docs
 
-- Package overview: [`docs/package/index.md`](https://semantic-ethical-black-box-segb.readthedocs.io/en/stable/package/)
-- Installation guide: [`docs/package/installation.md`](https://semantic-ethical-black-box-segb.readthedocs.io/en/stable/package/installation/)
-- API reference: [`docs/package/api-reference.md`](https://semantic-ethical-black-box-segb.readthedocs.io/en/stable/package/api-reference/)
-- Usage guide: [`docs/package/usage.md`](https://semantic-ethical-black-box-segb.readthedocs.io/en/stable/package/usage/)
+- Package overview: [`docs/package/index.md`](https://semantic-ethical-glass-box.readthedocs.io/en/stable/package/)
+- Installation guide: [`docs/package/installation.md`](https://semantic-ethical-glass-box.readthedocs.io/en/stable/package/installation/)
+- API reference: [`docs/package/api-reference.md`](https://semantic-ethical-glass-box.readthedocs.io/en/stable/package/api-reference/)
+- Usage guide: [`docs/package/usage.md`](https://semantic-ethical-glass-box.readthedocs.io/en/stable/package/usage/)
 
 ## Tests
 

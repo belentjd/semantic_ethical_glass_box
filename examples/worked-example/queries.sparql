@@ -1,0 +1,29 @@
+# C1. Logged activities and who performed them
+PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
+SELECT ?activity ?agent WHERE {
+  ?activity a segb:LoggedActivity ;
+            segb:wasPerformedBy ?agent .
+} LIMIT 50
+
+# C2. Direct causes: which activity triggered which
+PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
+SELECT ?activity ?cause WHERE {
+  ?activity segb:triggeredByActivity ?cause .
+}
+
+# C3. Messages with text and sender
+PREFIX schema: <http://schema.org/>
+SELECT ?msg ?text ?sender WHERE {
+  ?msg a schema:Message ;
+       schema:text ?text ;
+       schema:sender ?sender .
+}
+
+# C4. AI models used by each activity
+PREFIX segb: <http://www.gsi.upm.es/ontologies/segb/ns#>
+SELECT ?activity ?model WHERE {
+  ?activity segb:usedMLModel ?model .
+}
+
+# C5. Everything known about decision_demo_1 (merge of steps 3 and 4)
+SELECT ?p ?o WHERE { <http://example.org#decision_demo_1> ?p ?o }
